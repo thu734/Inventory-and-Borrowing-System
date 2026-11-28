@@ -19,6 +19,7 @@ COPY backend/src ./backend/src
 COPY frontend/src ./frontend/src
 COPY prisma/migrations ./prisma/migrations
 COPY prisma/seed.ts ./prisma/seed.ts
+COPY deploy/f06-migrate-gate.sh ./deploy/f06-migrate-gate.sh
 
 RUN npm run db:generate && npm run build
 USER node
