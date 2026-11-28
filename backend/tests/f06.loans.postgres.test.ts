@@ -9,6 +9,7 @@ import { mountBorrowingRoutes } from '../src/modules/borrowing/borrowing.routes.
 import { PrismaBorrowingStore } from '../src/modules/borrowing/borrowing.store.ts';
 import { mountCustodianRoutes } from '../src/modules/custodian/custodian.routes.ts';
 import { PrismaCustodianStore } from '../src/modules/custodian/custodian.store.ts';
+import { deriveLoanStatus } from '../src/modules/custodian/custodian.rules.ts';
 
 const url = new URL(process.env.DATABASE_URL ?? 'postgresql://localhost/unsafe');
 if (process.env.SYS01_TEST_DATABASE !== 'true' || !['localhost', '127.0.0.1'].includes(url.hostname)
@@ -56,6 +57,33 @@ beforeAll(async () => {
       checkedOutById: ids.custodian!, checkedOutAt, dueAt, ...(returned ? { returnedAt: new Date('2020-01-09T00:00:00Z'), returnedById: ids.custodian! } : {}) } });
     loans[name] = loan.id;
   }
+});
+
+describe('TEST-F06-05 persisted returned-loan boundaries', () => {
+  it.each([
+    ['before', -1, false], ['at', 0, false], ['after', 1, true]
+  ] as const)('derives lateness for a return %s the due instant and excludes it from active reads', async (_label, offset, returnedLate) => {
+    const asset = await db.asset.create({ data: { assetCode: `F06-RETURN-${randomUUID()}`, equipmentModelId: modelId } });
+    assetIds.push(asset.id);
+    const req = await db.borrowRequest.create({ data: { borrowerId: ids.a!, assetId: asset.id,
+      status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+    const returnedAt = new Date(past.getTime() + offset);
+    const created = await db.loan.create({ data: { borrowRequestId: req.id, borrowerId: ids.a!, assetId: asset.id,
+      checkedOutById: ids.custodian!, checkedOutAt, dueAt: past, returnedAt, returnedById: ids.custodian! } });
+    const saved = await db.loan.findUniqueOrThrow({ where: { id: created.id } });
+    expect(saved.dueAt).toEqual(past);
+    expect(saved.returnedAt).toEqual(returnedAt);
+    expect(deriveLoanStatus(saved.dueAt!, saved.returnedAt, new Date('2030-01-01T00:00:00Z')))
+      .toEqual({ overdue: false, returnedLate });
+    const borrower = await login('a'), custodian = await login('custodian');
+    const own = await borrower.get('/api/v1/me/loans');
+    const all = await custodian.get('/api/v1/custodian/loans');
+    expect(own.status).toBe(200); expect(all.status).toBe(200);
+    expect(own.body.data.items.map((item: {id: string}) => item.id)).not.toContain(created.id);
+    expect(all.body.data.items.map((item: {id: string}) => item.id)).not.toContain(created.id);
+    const detail = await borrower.get(`/api/v1/me/loans/${created.id}`);
+    expect(detail.status).toBe(404); expect(detail.body.error.code).toBe('NOT_FOUND');
+  });
 });
 afterAll(async () => {
   try {
