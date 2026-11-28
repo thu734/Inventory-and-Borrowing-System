@@ -93,12 +93,15 @@ describe('TEST-F06-08 active loan read-access matrix', () => {
     expect(list.body.data.items.map((l: { id: string }) => l.id).sort()).toEqual([loans.own, loans.future, loans.foreign].sort());
     expect(list.body.data.items).toContainEqual(expect.objectContaining({ id: loans.foreign, checkedOutAt: checkedOutAt.toISOString(), dueAt: past.toISOString(), overdue: true }));
     const paths = ['/api/v1/me/loans', `/api/v1/me/loans/${loans.own}`, '/api/v1/custodian/loans'];
-    expect((await borrower.get(paths[2]!)).status).toBe(403);
-    for (const path of paths.slice(0, 2)) expect((await custodian.get(path)).status).toBe(403);
+    const empty = await inactive.get(paths[0]!);
+    expect(empty.status).toBe(200); expect(empty.body.data).toEqual({ items: [] });
+    const forbidden = [await borrower.get(paths[2]!), ...await Promise.all(paths.slice(0, 2).map(path => custodian.get(path)))];
+    for (const result of forbidden) { expect(result.status).toBe(403); expect(result.body.error.code).toBe('FORBIDDEN'); expect(result.body.data).toBeUndefined(); }
     await db.user.update({ where: { id: ids.inactive! }, data: { isActive: false } });
     for (const path of paths) {
-      expect((await request(app).get(path)).status).toBe(401);
-      expect((await inactive.get(path)).status).toBe(401);
+      for (const result of [await request(app).get(path), await request(app).get(path).set('Cookie', 'cpe_session=invalid'), await inactive.get(path)]) {
+        expect(result.status).toBe(401); expect(result.body.error.code).toBe('UNAUTHENTICATED'); expect(result.body.data).toBeUndefined();
+      }
     }
   });
 });
