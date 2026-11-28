@@ -1,9 +1,10 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ApiError } from '../../app.ts';
+import { deriveLoanStatus } from '../custodian/custodian.rules.ts';
 
 export interface AssetDTO { id: string; assetCode: string; modelName: string; category: string }
 export interface RequestDTO { id: string; status: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt: string; cancelledAt: string | null; asset: AssetDTO }
-export interface ActiveLoanDTO { id: string; borrowRequestId: string; checkedOutAt: string; asset: AssetDTO }
+export interface ActiveLoanDTO { id: string; borrowRequestId: string; checkedOutAt: string; dueAt: string; overdue: boolean; asset: AssetDTO }
 export interface BorrowingStore {
   create(borrowerId: string, assetId: string): Promise<RequestDTO>;
   cancel(borrowerId: string, id: string): Promise<RequestDTO>;
@@ -14,14 +15,17 @@ export interface BorrowingStore {
 }
 const assetSelect = { id: true, assetCode: true, equipmentModel: { select: { name: true, category: true } } } as const;
 const requestSelect = { id: true, status: true, createdAt: true, cancelledAt: true, asset: { select: assetSelect } } as const;
-const loanSelect = { id: true, borrowRequestId: true, checkedOutAt: true, asset: { select: assetSelect } } as const;
+const loanSelect = { id: true, borrowRequestId: true, checkedOutAt: true, dueAt: true, asset: { select: assetSelect } } as const;
 type RequestRow = Prisma.BorrowRequestGetPayload<{ select: typeof requestSelect }>;
 type LoanRow = Prisma.LoanGetPayload<{ select: typeof loanSelect }>;
 const assetDTO = (a: RequestRow['asset']): AssetDTO => ({ id: a.id, assetCode: a.assetCode,
   modelName: a.equipmentModel.name, category: a.equipmentModel.category });
 const requestDTO = (r: RequestRow): RequestDTO => ({ id: r.id, status: r.status, createdAt: r.createdAt.toISOString(), cancelledAt: r.cancelledAt?.toISOString() ?? null, asset: assetDTO(r.asset) });
-const loanDTO = (r: LoanRow): ActiveLoanDTO => ({ id: r.id, borrowRequestId: r.borrowRequestId,
-  checkedOutAt: r.checkedOutAt.toISOString(), asset: assetDTO(r.asset) });
+const loanDTO = (r: LoanRow, now: Date): ActiveLoanDTO => {
+  if (!r.dueAt) throw new Error('Active Loan is missing its due date.');
+  return { id: r.id, borrowRequestId: r.borrowRequestId, checkedOutAt: r.checkedOutAt.toISOString(),
+    dueAt: r.dueAt.toISOString(), overdue: deriveLoanStatus(r.dueAt, null, now).overdue, asset: assetDTO(r.asset) };
+};
 const duplicate = () => new ApiError(409, 'DUPLICATE_PENDING_REQUEST', 'You already have a pending request for this asset.');
 
 export class PrismaBorrowingStore implements BorrowingStore {
@@ -72,11 +76,12 @@ export class PrismaBorrowingStore implements BorrowingStore {
     return row ? requestDTO(row) : null;
   }
   async loans(borrowerId: string) {
+    const now = new Date();
     return (await this.db.loan.findMany({ where: { borrowerId, returnedAt: null }, select: loanSelect,
-      orderBy: [{ checkedOutAt: 'desc' }, { id: 'desc' }] })).map(loanDTO);
+      orderBy: [{ checkedOutAt: 'desc' }, { id: 'desc' }] })).map(row => loanDTO(row, now));
   }
   async loan(borrowerId: string, id: string) {
     const row = await this.db.loan.findFirst({ where: { id, borrowerId, returnedAt: null }, select: loanSelect });
-    return row ? loanDTO(row) : null;
+    return row ? loanDTO(row, new Date()) : null;
   }
 }
