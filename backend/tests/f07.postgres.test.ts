@@ -15,7 +15,7 @@ import { PrismaCustodianStore } from '../src/modules/custodian/custodian.store.t
 const url = new URL(process.env.DATABASE_URL ?? 'postgresql://localhost/unsafe');
 if (
   process.env.SYS01_TEST_DATABASE !== 'true' ||
-  url.hostname !== '127.0.0.1' ||
+  !['127.0.0.1', 'localhost'].includes(url.hostname) ||
   url.searchParams.has('host') ||
   !/^\/borrowbase_sys01_f07_/.test(url.pathname)
 )
@@ -40,9 +40,13 @@ let app: ReturnType<typeof finishApp>,
   borrower = '',
   custodian = '';
 beforeAll(async () => {
-  expect(
-    (await db.$queryRaw<{ host: string }[]>`SELECT host(inet_server_addr()) AS host`)[0]!.host
-  ).toBe('127.0.0.1');
+  const [identity] = await db.$queryRaw<{ db: string; user: string; host: string }[]>`
+    SELECT current_database() AS db, current_user AS "user", host(inet_server_addr()) AS host
+  `;
+  expect(identity!.db).toMatch(/^borrowbase_sys01_f07_/);
+  if (url.username) expect(identity!.user).toBe(url.username);
+  expect(['borrowbase_ci', 'f07_test', 'postgres'].includes(identity!.user)).toBe(true);
+  expect(identity!.host).toMatch(/^(?:127\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/);
   // Missing production modules leave the baseline app intact, producing meaningful HTTP RED failures.
   const path = new URL('../src/modules/inventory/inventory.routes.ts', import.meta.url);
   if (existsSync(path)) {
