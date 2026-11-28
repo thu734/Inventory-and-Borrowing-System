@@ -53,10 +53,12 @@ test('F-06 writer-cutover gate', async t => {
     });
     await t.test('a failed repair rolls back both the guard installation and all repair writes', () => {
       reset(); sql(oldInsert);
+      sql(`INSERT INTO "Loan" (id,"borrowRequestId","assetId","borrowerId","checkedOutById","checkedOutAt")
+        VALUES ('l2','r2','z','b','c','2026-02-02 12:34:56.123');`);
       sql(`CREATE FUNCTION fail_f06_repair() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected repair failure'; END $$;
-        CREATE TRIGGER fail_f06_repair BEFORE UPDATE ON "Loan" FOR EACH ROW EXECUTE FUNCTION fail_f06_repair();`);
+        CREATE TRIGGER fail_f06_repair BEFORE UPDATE ON "Loan" FOR EACH ROW WHEN (NEW.id = 'l2') EXECUTE FUNCTION fail_f06_repair();`);
       assert.throws(() => runGate(), /injected repair failure/);
-      assert.equal(sql(`SELECT count(*) FROM "Loan" WHERE "dueAt" IS NULL;`), '1');
+      assert.equal(sql(`SELECT count(*) FROM "Loan" WHERE "dueAt" IS NULL;`), '2');
       assert.equal(sql(`SELECT count(*) FROM pg_trigger WHERE tgrelid = '"Loan"'::regclass AND tgname = 'Loan_dueAt_writer_guard' AND NOT tgisinternal;`), '0');
     });
     await t.test('waits for an old transaction already writing before repairing its row', async () => {
@@ -75,6 +77,37 @@ test('F-06 writer-cutover gate', async t => {
       assert.ok(observed, 'old transaction must hold its write open');
       runGate(); await finished;
       assert.equal(sql(correct), '0', 'pre-existing transaction must be included in the repair');
+    });
+    await t.test('a legacy writer queued behind the gate is protected after it commits', async () => {
+      reset();
+      const start = input => {
+        const child = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+        let errors = ''; child.stderr.on('data', chunk => { errors += chunk; });
+        const done = new Promise((resolve, reject) => {
+          child.on('error', reject); child.on('close', code => code === 0 ? resolve() : reject(new Error(errors)));
+        });
+        child.stdin.end(`SET search_path TO "${schema}"; ${input}`);
+        return done;
+      };
+      const writer = start(`BEGIN; ${oldInsert} SELECT pg_sleep(4); COMMIT;`);
+      let sleeping = false;
+      for (let i = 0; i < 60; i++) {
+        if (sql(`SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND query LIKE '%pg_sleep(4)%' AND wait_event = 'PgSleep';`) !== '0') { sleeping = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      assert.ok(sleeping, 'first writer must be in flight');
+      const gating = start(gate);
+      let waiting = false;
+      for (let i = 0; i < 60; i++) {
+        if (sql(`SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND query LIKE 'LOCK TABLE "Loan"%' AND wait_event_type = 'Lock';`) !== '0') { waiting = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      assert.ok(waiting, 'gate must be queued behind the first writer');
+      const queuedWriter = start(`INSERT INTO "Loan" (id,"borrowRequestId","assetId","borrowerId","checkedOutById","checkedOutAt")
+        VALUES ('l2','r2','z','b','c','2026-02-02 12:34:56.123');`);
+      await Promise.all([writer, gating, queuedWriter]);
+      assert.equal(sql(`SELECT count(*) FROM "Loan";`), '2');
+      assert.equal(sql(correct), '0', 'both in-flight and queued writers must have due dates');
     });
   } finally { sql(`DROP SCHEMA IF EXISTS "${schema}" CASCADE;`, false); }
 });
