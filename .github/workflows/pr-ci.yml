@@ -138,7 +138,8 @@ jobs:
             borrowbase_sys01_f02_test \
             borrowbase_sys01_f05_ci \
             borrowbase_sys01_f06_checkout_ci \
-            borrowbase_sys01_f06_loans_ci
+            borrowbase_sys01_f06_loans_ci \
+            borrowbase_sys01_f07_ci
           do
             createdb --host=127.0.0.1 --username="$CI_PG_USER" \
               --maintenance-db=postgres "$database"
@@ -253,6 +254,16 @@ jobs:
           echo "::add-mask::$DATABASE_URL"
           npm run db:migrate
           npm test -w backend -- tests/f06.loans.postgres.test.ts
+
+      - name: Migrate and test F-07 inventory administration
+        env:
+          DATABASE_URL: postgresql://${{ env.CI_PG_USER }}:${{ env.CI_PG_PASSWORD }}@127.0.0.1:5432/borrowbase_sys01_f07_ci?schema=public
+          SYS01_TEST_DATABASE: "true"
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$DATABASE_URL"
+          npm run db:migrate
+          npm test -w backend -- tests/f07.postgres.test.ts
 
       - name: Test F-06 migrations and writer-cutover guard
         run: |
