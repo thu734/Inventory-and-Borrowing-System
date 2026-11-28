@@ -78,7 +78,11 @@ describe('TEST-F06-08 active loan read-access matrix', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.data).toMatchObject({ id: loans.own, checkedOutAt: checkedOutAt.toISOString(), dueAt: past.toISOString(), overdue: true });
     const failures = await Promise.all([loans.foreign, loans.ownReturned, loans.foreignReturned, randomUUID()].map(id => a.get(`/api/v1/me/loans/${id}`)));
-    for (const result of failures) { expect(result.status).toBe(404); expect(result.body.error.code).toBe('NOT_FOUND'); expect(result.body).toEqual(failures[0]!.body); }
+    for (const result of failures) {
+      expect(result.status).toBe(404);
+      expect(result.body.error).toMatchObject({ code: 'NOT_FOUND', message: failures[0]!.body.error.message, requestId: expect.any(String) });
+      expect(Object.keys(result.body.error).sort()).toEqual(['code', 'message', 'requestId']);
+    }
     const b = await login('b'); const other = await b.get('/api/v1/me/loans');
     expect(other.status).toBe(200); expect(other.body.data.items.map((l: {id: string}) => l.id)).toEqual([loans.foreign]);
   });
