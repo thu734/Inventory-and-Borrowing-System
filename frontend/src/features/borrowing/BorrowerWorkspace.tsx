@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './borrowing.css';
+import { LoanTiming } from '../loans/LoanTiming';
 
 export interface SelectedAsset { assetId: string; assetCode?: string; modelName?: string; category?: string }
 interface Asset { id: string; assetCode: string; modelName: string; category: string }
-interface OwnRecord { id: string; asset: Asset; status?: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt?: string; checkedOutAt?: string; cancelledAt?: string | null }
+interface OwnRecord { id: string; asset: Asset; status?: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt?: string; checkedOutAt?: string; dueAt?: string; overdue?: boolean; cancelledAt?: string | null }
 type View = { kind: 'home' | 'request' | 'requests' | 'loans' | 'request-detail' | 'loan-detail'; id?: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -188,7 +189,8 @@ export function BorrowerWorkspace() {
     }}>Refresh requests</button></div>}
     {!loading && !error && list && (items.length ? <ul className="record-list">{items.map(row => <li key={row.id}>
       <button onClick={() => navigate(isRequest ? 'requests' : 'loans', row.id)}>{row.asset.assetCode} — {row.asset.modelName}</button>
-      <span className={row.status ? `request-status ${row.status.toLowerCase()}` : undefined}>{row.status ?? 'Active Loan'}</span>
+      {isRequest ? <span className={row.status ? `request-status ${row.status.toLowerCase()}` : undefined}>{row.status}</span>
+        : <LoanTiming checkedOutAt={row.checkedOutAt} dueAt={row.dueAt} overdue={row.overdue} />}
       {row.cancelledAt && <span>Cancelled: <time dateTime={row.cancelledAt}>{new Date(row.cancelledAt).toLocaleString()}</time></span>}
       {isRequest && cancelControls(row)}
     </li>)}</ul> : <p>{isRequest ? 'No requests yet.' : 'No active Loans.'}</p>)}
@@ -196,7 +198,8 @@ export function BorrowerWorkspace() {
       <p>{detail.asset.assetCode} — {detail.asset.modelName}</p><p>{detail.asset.category}</p>
       {detail.status && <p className={`request-status ${detail.status.toLowerCase()}`}>{detail.status}</p>}
       {detail.cancelledAt && <p>Cancelled: <time dateTime={detail.cancelledAt}>{new Date(detail.cancelledAt).toLocaleString()}</time></p>}
-      <p>{isRequest ? 'Requested' : 'Checked out'}: <time dateTime={detail.createdAt ?? detail.checkedOutAt}>{new Date(detail.createdAt ?? detail.checkedOutAt ?? '').toLocaleString()}</time></p>
+      {isRequest ? <p>Requested: <time dateTime={detail.createdAt}>{new Date(detail.createdAt ?? '').toLocaleString()}</time></p>
+        : <LoanTiming checkedOutAt={detail.checkedOutAt} dueAt={detail.dueAt} overdue={detail.overdue} />}
       <p className="record-id">Record: {detail.id}</p>
       {isRequest && cancelControls(detail)}
       <button onClick={() => navigate(isRequest ? 'requests' : 'loans')}>Back to list</button>
