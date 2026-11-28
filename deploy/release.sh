@@ -185,6 +185,9 @@ if [[ "$MODE" == release ]]; then
 
   gcloud run jobs update "$MIGRATE_JOB_NAME" \
     --image="$MAINT_DIGEST" \
+    --command=sh \
+    --args=deploy/f06-migrate-gate.sh \
+    --workdir=/app \
     --region="$REGION" \
     --project="$PROJECT_ID" \
     --quiet >/dev/null 2>&1 \

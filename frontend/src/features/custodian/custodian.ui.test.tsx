@@ -71,7 +71,9 @@ const loan = {
   borrowRequestId: id,
   borrower: pending.borrower,
   asset: fulfilled.asset,
-  checkedOutAt: '2026-11-12T10:00:00.000Z'
+  checkedOutAt: '2026-11-12T10:00:00.000Z',
+  dueAt: '2026-11-19T10:00:00.000Z',
+  overdue: false
 };
 
 let checkedOut = false;

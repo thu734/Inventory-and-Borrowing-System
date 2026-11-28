@@ -1,0 +1,135 @@
+import { randomUUID } from 'node:crypto';
+import { PrismaClient } from '@prisma/client';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp, finishApp } from '../src/app.ts';
+import { hashPassword } from '../src/modules/auth/credentials.ts';
+import { PrismaAuthStore } from '../src/modules/auth/auth.store.ts';
+import { mountBorrowingRoutes } from '../src/modules/borrowing/borrowing.routes.ts';
+import { PrismaBorrowingStore } from '../src/modules/borrowing/borrowing.store.ts';
+import { mountCustodianRoutes } from '../src/modules/custodian/custodian.routes.ts';
+import { PrismaCustodianStore } from '../src/modules/custodian/custodian.store.ts';
+import { deriveLoanStatus } from '../src/modules/custodian/custodian.rules.ts';
+
+const url = new URL(process.env.DATABASE_URL ?? 'postgresql://localhost/unsafe');
+if (process.env.SYS01_TEST_DATABASE !== 'true' || !['localhost', '127.0.0.1'].includes(url.hostname)
+  || url.searchParams.has('host') || !/^\/borrowbase_sys01_f06_[a-z0-9_]+$/.test(url.pathname)) {
+  throw new Error('F-06 loan tests require a dedicated disposable local borrowbase_sys01_f06_* database.');
+}
+const db = new PrismaClient();
+const origin = 'http://localhost:5173', password = 'f06-loan-test-password', suffix = randomUUID();
+const auth = createApp({ store: new PrismaAuthStore(db), origin,
+  csrfSecret: 'f06-loan-test-secret-at-least-thirty-two-bytes', secureCookies: false });
+mountBorrowingRoutes(auth, new PrismaBorrowingStore(db));
+mountCustodianRoutes(auth, new PrismaCustodianStore(db));
+const app = finishApp(auth.app);
+const ids: Record<string, string> = {}, loans: Record<string, string> = {};
+const assetIds: string[] = [], userIds: string[] = [];
+let modelId = '';
+const checkedOutAt = new Date('2020-01-01T00:00:00.000Z');
+const past = new Date('2020-01-08T00:00:00.000Z');
+const future = new Date('2099-01-08T00:00:00.000Z');
+async function login(person: string) {
+  const agent = request.agent(app);
+  const result = await agent.post('/api/v1/auth/login').set('Origin', origin)
+    .send({ email: `${person}-${suffix}@example.test`, password });
+  expect(result.status).toBe(200);
+  return agent;
+}
+beforeAll(async () => {
+  const identity = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+  expect(identity[0]!.name).toMatch(/^borrowbase_sys01_f06_/);
+  const passwordHash = await hashPassword(password);
+  for (const person of ['a', 'b', 'custodian', 'inactive']) {
+    const user = await db.user.create({ data: { normalizedEmail: `${person}-${suffix}@example.test`, displayName: person,
+      role: person === 'custodian' ? 'CUSTODIAN' : 'BORROWER', passwordHash } });
+    ids[person] = user.id; userIds.push(user.id);
+  }
+  modelId = (await db.equipmentModel.create({ data: { name: `F06 ${suffix}`, category: 'F06' } })).id;
+  for (const [name, owner, dueAt, returned] of [
+    ['own', 'a', past, false], ['future', 'a', future, false], ['foreign', 'b', past, false],
+    ['ownReturned', 'a', past, true], ['foreignReturned', 'b', past, true]
+  ] as const) {
+    const asset = await db.asset.create({ data: { assetCode: `F06-${randomUUID()}`, equipmentModelId: modelId } });
+    assetIds.push(asset.id);
+    const req = await db.borrowRequest.create({ data: { borrowerId: ids[owner]!, assetId: asset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+    const loan = await db.loan.create({ data: { borrowRequestId: req.id, borrowerId: ids[owner]!, assetId: asset.id,
+      checkedOutById: ids.custodian!, checkedOutAt, dueAt, ...(returned ? { returnedAt: new Date('2020-01-09T00:00:00Z'), returnedById: ids.custodian! } : {}) } });
+    loans[name] = loan.id;
+  }
+});
+
+describe('TEST-F06-05 persisted returned-loan boundaries', () => {
+  it.each([
+    ['before', -1, false], ['at', 0, false], ['after', 1, true]
+  ] as const)('derives lateness for a return %s the due instant and excludes it from active reads', async (_label, offset, returnedLate) => {
+    const asset = await db.asset.create({ data: { assetCode: `F06-RETURN-${randomUUID()}`, equipmentModelId: modelId } });
+    assetIds.push(asset.id);
+    const req = await db.borrowRequest.create({ data: { borrowerId: ids.a!, assetId: asset.id,
+      status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+    const returnedAt = new Date(past.getTime() + offset);
+    const created = await db.loan.create({ data: { borrowRequestId: req.id, borrowerId: ids.a!, assetId: asset.id,
+      checkedOutById: ids.custodian!, checkedOutAt, dueAt: past, returnedAt, returnedById: ids.custodian! } });
+    const saved = await db.loan.findUniqueOrThrow({ where: { id: created.id } });
+    expect(saved.dueAt).toEqual(past);
+    expect(saved.returnedAt).toEqual(returnedAt);
+    expect(deriveLoanStatus(saved.dueAt!, saved.returnedAt, new Date('2030-01-01T00:00:00Z')))
+      .toEqual({ overdue: false, returnedLate });
+    const borrower = await login('a'), custodian = await login('custodian');
+    const own = await borrower.get('/api/v1/me/loans');
+    const all = await custodian.get('/api/v1/custodian/loans');
+    expect(own.status).toBe(200); expect(all.status).toBe(200);
+    expect(own.body.data.items.map((item: {id: string}) => item.id)).not.toContain(created.id);
+    expect(all.body.data.items.map((item: {id: string}) => item.id)).not.toContain(created.id);
+    const detail = await borrower.get(`/api/v1/me/loans/${created.id}`);
+    expect(detail.status).toBe(404); expect(detail.body.error.code).toBe('NOT_FOUND');
+  });
+});
+afterAll(async () => {
+  try {
+    await db.loan.deleteMany({ where: { assetId: { in: assetIds } } });
+    await db.borrowRequest.deleteMany({ where: { assetId: { in: assetIds } } });
+    await db.asset.deleteMany({ where: { id: { in: assetIds } } });
+    await db.session.deleteMany({ where: { userId: { in: userIds } } });
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+    if (modelId) await db.equipmentModel.delete({ where: { id: modelId } });
+  } finally { await db.$disconnect(); }
+});
+describe('TEST-F06-08 active loan read-access matrix', () => {
+  it('projects own active loans and conceals foreign, returned and missing details', async () => {
+    const a = await login('a'); const list = await a.get('/api/v1/me/loans');
+    expect(list.status).toBe(200);
+    expect(list.body.data.items.map((l: { id: string }) => l.id).sort()).toEqual([loans.own, loans.future].sort());
+    expect(list.body.data.items).toContainEqual(expect.objectContaining({ id: loans.own, checkedOutAt: checkedOutAt.toISOString(), dueAt: past.toISOString(), overdue: true }));
+    expect(list.body.data.items).toContainEqual(expect.objectContaining({ id: loans.future, dueAt: future.toISOString(), overdue: false }));
+    const detail = await a.get(`/api/v1/me/loans/${loans.own}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data).toMatchObject({ id: loans.own, checkedOutAt: checkedOutAt.toISOString(), dueAt: past.toISOString(), overdue: true });
+    const failures = await Promise.all([loans.foreign, loans.ownReturned, loans.foreignReturned, randomUUID()].map(id => a.get(`/api/v1/me/loans/${id}`)));
+    for (const result of failures) {
+      expect(result.status).toBe(404);
+      expect(result.body.error).toMatchObject({ code: 'NOT_FOUND', message: failures[0]!.body.error.message, requestId: expect.any(String) });
+      expect(Object.keys(result.body.error).sort()).toEqual(['code', 'message', 'requestId']);
+    }
+    const b = await login('b'); const other = await b.get('/api/v1/me/loans');
+    expect(other.status).toBe(200); expect(other.body.data.items.map((l: {id: string}) => l.id)).toEqual([loans.foreign]);
+  });
+  it('custodian sees all active loans only; wrong roles and anonymous/inactive sessions are denied', async () => {
+    const custodian = await login('custodian'), borrower = await login('a'), inactive = await login('inactive');
+    const list = await custodian.get('/api/v1/custodian/loans');
+    expect(list.status).toBe(200);
+    expect(list.body.data.items.map((l: { id: string }) => l.id).sort()).toEqual([loans.own, loans.future, loans.foreign].sort());
+    expect(list.body.data.items).toContainEqual(expect.objectContaining({ id: loans.foreign, checkedOutAt: checkedOutAt.toISOString(), dueAt: past.toISOString(), overdue: true }));
+    const paths = ['/api/v1/me/loans', `/api/v1/me/loans/${loans.own}`, '/api/v1/custodian/loans'];
+    const empty = await inactive.get(paths[0]!);
+    expect(empty.status).toBe(200); expect(empty.body.data).toEqual({ items: [] });
+    const forbidden = [await borrower.get(paths[2]!), ...await Promise.all(paths.slice(0, 2).map(path => custodian.get(path)))];
+    for (const result of forbidden) { expect(result.status).toBe(403); expect(result.body.error.code).toBe('FORBIDDEN'); expect(result.body.data).toBeUndefined(); }
+    await db.user.update({ where: { id: ids.inactive! }, data: { isActive: false } });
+    for (const path of paths) {
+      for (const result of [await request(app).get(path), await request(app).get(path).set('Cookie', 'cpe_session=invalid'), await inactive.get(path)]) {
+        expect(result.status).toBe(401); expect(result.body.error.code).toBe('UNAUTHENTICATED'); expect(result.body.data).toBeUndefined();
+      }
+    }
+  });
+});

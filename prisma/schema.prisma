@@ -104,6 +104,7 @@ model Loan {
   borrowerId      String
   checkedOutById  String
   checkedOutAt    DateTime      @default(now())
+  dueAt           DateTime?
   returnedAt      DateTime?
   returnedById    String?
   borrowRequest   BorrowRequest @relation(fields: [borrowRequestId, borrowerId, assetId], references: [id, borrowerId, assetId], onDelete: Restrict)

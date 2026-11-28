@@ -288,6 +288,11 @@ class ReleaseTests(unittest.TestCase):
             self.has_call(["run", "jobs", "execute"])
         )
 
+        job_update = next(c for c in self.calls() if c[:3] == ["run", "jobs", "update"])
+        self.assertIn("--command=sh", job_update)
+        self.assertIn("--args=deploy/f06-migrate-gate.sh", job_update)
+        self.assertIn("--workdir=/app", job_update)
+
         self.assertTrue(
             self.has_call(["run", "services", "update"])
         )

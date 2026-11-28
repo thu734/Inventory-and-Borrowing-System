@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './custodian.css';
+import { formatBangkok, LoanTiming } from '../loans/LoanTiming';
 
 type RequestStatus = 'PENDING' | 'FULFILLED' | 'CANCELLED';
 
@@ -36,7 +37,11 @@ interface CustodianLoan {
   };
   asset: CustodianAsset;
   checkedOutAt: string;
+  dueAt: string;
+  overdue: boolean;
 }
+
+type ReturnedLoan = Omit<CustodianLoan, 'dueAt' | 'overdue'>;
 
 interface CheckoutResult {
   request: CustodianRequest;
@@ -79,7 +84,7 @@ export function CustodianWorkspace({ onReturned }: { onReturned?: () => void } =
   const [returnId, setReturnId] = useState<string | null>(null);
   const [uncertainReturnId, setUncertainReturnId] = useState<string | null>(null);
   const [returnError, setReturnError] = useState('');
-  const [returnSuccess, setReturnSuccess] = useState<CustodianLoan | null>(null);
+  const [returnSuccess, setReturnSuccess] = useState<ReturnedLoan | null>(null);
   const confirmReturnButton = useRef<HTMLButtonElement>(null);
   const returnAlert = useRef<HTMLDivElement>(null);
   const loansHeading = useRef<HTMLHeadingElement>(null);
@@ -200,7 +205,7 @@ export function CustodianWorkspace({ onReturned }: { onReturned?: () => void } =
     setReturnSuccess(null);
     setSuccess(null);
     try {
-      const result = await request<CustodianLoan>(
+      const result = await request<ReturnedLoan>(
         `/custodian/loans/${encodeURIComponent(loanId)}/return`,
         { body: {}, csrf: session?.csrfToken }
       );
@@ -534,22 +539,16 @@ export function CustodianWorkspace({ onReturned }: { onReturned?: () => void } =
                   <p>
                     Borrower: {loan.borrower.displayName}
                   </p>
-                  <p>
-                    Checked out:{' '}
-                    <time dateTime={loan.checkedOutAt}>
-                      {displayDate(loan.checkedOutAt)}
-                    </time>
-                  </p>
+                  <LoanTiming checkedOutAt={loan.checkedOutAt} dueAt={loan.dueAt} overdue={loan.overdue} />
                   <p className="custodian-record-id">
                     Loan ID: {loan.id}
                   </p>
                 </div>
 
                 <div className="custodian-actions" aria-busy={returnId === loan.id}>
-                  <span className="custodian-status active">Active</span>
                   {confirmReturnId === loan.id ? (
                     <>
-                      <p>Confirm return of {loan.asset.assetCode} ({loan.asset.modelName}) from {loan.borrower.displayName}, checked out {displayDate(loan.checkedOutAt)}?</p>
+                      <p>Confirm return of {loan.asset.assetCode} ({loan.asset.modelName}) from {loan.borrower.displayName}, checked out {formatBangkok(loan.checkedOutAt)} Bangkok time?</p>
                       <button type="button" className="custodian-primary" ref={confirmReturnButton}
                         disabled={busy} onClick={() => void returnLoan(loan.id)}>
                         {returnId === loan.id ? 'Returning...' : 'Confirm return'}

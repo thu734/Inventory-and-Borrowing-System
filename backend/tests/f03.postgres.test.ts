@@ -44,7 +44,8 @@ async function loan(borrowerId: string, returned = false) {
   const time = new Date('2026-11-01T00:00:00Z');
   await db.borrowRequest.update({ where: { id: req.id }, data: { status: 'FULFILLED', fulfilledAt: time } });
   return db.loan.create({ data: { borrowRequestId: req.id, borrowerId, assetId: unit.id, checkedOutById: c,
-    checkedOutAt: time, ...(returned ? { returnedAt: new Date('2026-11-02'), returnedById: c } : {}) } });
+    checkedOutAt: time, dueAt: new Date(time.getTime() + 168 * 60 * 60 * 1000),
+    ...(returned ? { returnedAt: new Date('2026-11-02'), returnedById: c } : {}) } });
 }
 async function post(id: string, body: unknown) {
   const { agent, csrf } = await login(id);
