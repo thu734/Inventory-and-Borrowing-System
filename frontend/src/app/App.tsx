@@ -119,7 +119,8 @@ export function App() {
                 <BorrowerWorkspace />
               </>
             ) : (
-              <CustodianWorkspace onReturned={() => setCatalogVersion(version => version + 1)} />
+              <CustodianWorkspace onReturned={() => setCatalogVersion(version => version + 1)}
+                onInventoryChanged={() => setCatalogVersion(version => version + 1)} />
             )}
           </section>
         )}

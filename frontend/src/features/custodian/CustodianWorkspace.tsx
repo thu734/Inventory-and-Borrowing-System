@@ -1,3 +1,4 @@
+import { InventoryAdministration } from '../inventory/InventoryAdministration';
 
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
@@ -60,9 +61,10 @@ function messageFromError(error: unknown): string {
     : 'Unable to complete this operation.';
 }
 
-export function CustodianWorkspace({ onReturned }: { onReturned?: () => void } = {}) {
+export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
   const { session, retry } = useAuth();
 
+  const [inventoryActive, setInventoryActive] = useState(false);
   const [filter, setFilter] = useState<Filter>('PENDING');
   const [requests, setRequests] = useState<CustodianRequest[]>([]);
   const [loans, setLoans] = useState<CustodianLoan[]>([]);
@@ -251,6 +253,11 @@ export function CustodianWorkspace({ onReturned }: { onReturned?: () => void } =
           Refresh records
         </button>
       </header>
+
+      <button type="button" className="custodian-button" onClick={() => {
+        setInventoryActive(true);
+        const heading = document.getElementById('inventory-heading'); heading?.focus(); heading?.scrollIntoView?.({ block: 'start' });
+      }}>Manage Inventory</button>
 
       {success && (
         <div className="custodian-success" role="status">
@@ -577,6 +584,7 @@ export function CustodianWorkspace({ onReturned }: { onReturned?: () => void } =
           </ul>
         )}
       </section>
+      <InventoryAdministration active={inventoryActive} onChanged={onInventoryChanged} />
     </section>
   );
 }
