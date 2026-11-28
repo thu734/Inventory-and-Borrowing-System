@@ -41,6 +41,11 @@ export interface ReturnedLoanDTO extends CustodianLoanDTO {
   returnedBy: { id: string; displayName: string };
 }
 
+export interface CheckoutLoanDTO extends CustodianLoanDTO {
+  dueAt: string;
+  overdue: boolean;
+}
+
 export interface CustodianStore {
   returnLoan(loanId: string, custodianId: string): Promise<ReturnedLoanDTO>;
 
@@ -57,7 +62,7 @@ export interface CustodianStore {
     custodianId: string
   ): Promise<{
     request: CustodianRequestDTO;
-    loan: CustodianLoanDTO;
+    loan: CheckoutLoanDTO;
   }>;
 }
 
@@ -342,6 +347,7 @@ export class PrismaCustodianStore implements CustodianStore {
           );
 
           const checkedOutAt = new Date();
+          const dueAt = new Date(checkedOutAt.getTime() + 168 * 60 * 60 * 1000);
 
           // Update request and create Loan atomically.
           await tx.borrowRequest.update({
@@ -360,10 +366,13 @@ export class PrismaCustodianStore implements CustodianStore {
               borrowerId: currentRequest.borrowerId,
               assetId: currentRequest.assetId,
               checkedOutById: custodianId,
-              checkedOutAt
+              checkedOutAt,
+              dueAt
             },
-            select: loanSelect
+            select: { ...loanSelect, dueAt: true }
           });
+
+          if (!createdLoan.dueAt) throw new Error('Checkout Loan is missing its due date.');
 
           const fulfilledRequest =
             await tx.borrowRequest.findUniqueOrThrow({
@@ -375,7 +384,8 @@ export class PrismaCustodianStore implements CustodianStore {
 
           return {
             request: requestDTO(fulfilledRequest),
-            loan: loanDTO(createdLoan)
+            loan: { ...loanDTO(createdLoan), dueAt: createdLoan.dueAt.toISOString(),
+              overdue: Date.now() > createdLoan.dueAt.getTime() }
           };
         },
         {

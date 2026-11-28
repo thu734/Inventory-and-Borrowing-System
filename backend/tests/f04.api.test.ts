@@ -113,7 +113,7 @@ describe('F-04 Custodian API security and behavior', () => {
 
       checkout: vi.fn(async () => ({
         request: fulfilledRequest,
-        loan: activeLoan
+        loan: { ...activeLoan, dueAt: '2026-11-19T10:00:00.000Z', overdue: false }
       }))
     };
 
