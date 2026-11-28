@@ -17,7 +17,8 @@ const loanId = '51f81203-9156-4be0-8488-e72fdc734301';
 const asset = { id: '41f81203-9156-4be0-8488-e72fdc734301', assetCode: 'F05-LAP-001',
   modelName: 'Synthetic Laptop', category: 'Computers', serviceability: 'SERVICEABLE', available: false };
 const loan = { id: loanId, borrowRequestId: '31f81203-9156-4be0-8488-e72fdc734301',
-  borrower: { id: 'borrower', displayName: 'F05 Borrower' }, asset, checkedOutAt: '2026-11-27T10:00:00.000Z' };
+  borrower: { id: 'borrower', displayName: 'F05 Borrower' }, asset, checkedOutAt: '2026-11-27T10:00:00.000Z',
+  dueAt: '2026-12-04T10:00:00.000Z', overdue: false };
 const path = `/custodian/loans/${loanId}/return`;
 let returned = false;
 const projection = { ...loan, asset: { ...asset, available: true }, returnedAt: '2026-11-28T10:00:00.000Z',

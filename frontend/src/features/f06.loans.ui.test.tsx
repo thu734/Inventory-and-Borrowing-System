@@ -58,7 +58,7 @@ describe('F-06 active-loan display', () => {
   });
   it('Borrower uses the server active flag even for a past due date', async () => {
     window.location.hash = '#loans';
-    mocks.request.mockResolvedValue({ items: [{ ...loan, overdue: false }] });
+    mocks.request.mockResolvedValue({ items: [{ ...loan, dueAt: '2000-01-01T00:00:00.000Z', overdue: false }] });
     render(<BorrowerWorkspace />);
     const row = (await screen.findByRole('button', { name: /F06-UNIT/ })).closest('li')!;
     expect(within(row).getByText('ACTIVE')).toBeVisible();
