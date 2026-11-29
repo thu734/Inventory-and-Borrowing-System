@@ -15,14 +15,15 @@ let failure: number | null;
 let hold: ((value: { items: typeof asset[] }) => void) | undefined;
 let holdNext: boolean;
 let detail: ((value: typeof asset) => void) | undefined;
+let created: boolean;
 beforeEach(() => {
-  available = true; failure = null; hold = undefined; detail = undefined; holdNext = false; mocks.request.mockReset();
+  available = true; failure = null; hold = undefined; detail = undefined; holdNext = false; created = false; mocks.request.mockReset();
   mocks.request.mockImplementation(async (path: string, options?: { body?: object }) => {
-    if (path === '/assets' && options?.body) { if (failure !== null) throw new ApiError(failure, 'Mutation failed'); return asset; }
+    if (path === '/assets' && options?.body) { if (failure !== null) throw new ApiError(failure, 'Mutation failed'); created = true; return asset; }
     if (path === '/assets/asset') return new Promise(resolve => { detail = resolve; });
     if (path === '/assets' || path === filtered) {
       if (holdNext && path === filtered) { holdNext = false; return new Promise(resolve => { hold = resolve; }); }
-      return { items: available ? [asset] : [] };
+      return { items: [...(available ? [asset] : []), ...(created ? [{ ...asset, id: 'new', assetCode: 'TAG-NEW', modelName: 'New camera' }] : [])] };
     }
     if (path.startsWith('/custodian/borrow-requests') && !options?.body) return { items: [pending] };
     if (path === '/custodian/loans') return { items: [loan] };
@@ -35,16 +36,19 @@ beforeEach(() => {
     throw new Error(`Unexpected route ${path}`);
   });
 });
-async function setup() {
+async function setup(initialAvailable = true) {
+  available = initialAvailable;
   render(<App />);
   const catalog = screen.getByRole('region', { name: 'Equipment Catalog' });
-  await within(catalog).findByRole('heading', { name: 'Camera' });
+  if (initialAvailable) await within(catalog).findByRole('heading', { name: 'Camera' });
+  else await within(catalog).findByText('No equipment is currently listed.');
   fireEvent.change(within(catalog).getByRole('searchbox'), { target: { value: 'TAG' } });
   fireEvent.change(within(catalog).getByRole('textbox', { name: 'Category' }), { target: { value: 'Media' } });
   fireEvent.change(within(catalog).getByRole('combobox', { name: 'Availability' }), { target: { value: 'true' } });
   fireEvent.click(within(catalog).getByRole('button', { name: 'Search' }));
   await waitFor(() => expect(mocks.request).toHaveBeenCalledWith(filtered));
-  await within(catalog).findByRole('heading', { name: 'Camera' });
+  if (initialAvailable) await within(catalog).findByRole('heading', { name: 'Camera' });
+  else await within(catalog).findByText('No equipment matches your filters.');
   return catalog;
 }
 const count = () => mocks.request.mock.calls.filter(([path]) => path === filtered).length;
@@ -80,6 +84,19 @@ describe('F08-04 mounted catalog refresh', () => {
     await waitFor(() => expect(count()).toBe(previous + 1));
     expect(within(catalog).getByRole('textbox', { name: 'Category' })).toHaveValue('Media');
   });
+  it('shows the returned asset in an already-mounted filtered catalog and rejects a late old read', async () => {
+    const catalog = await setup(false);
+    expect(within(catalog).queryByRole('heading', { name: 'Camera' })).not.toBeInTheDocument();
+    holdNext = true; fireEvent.click(within(catalog).getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(hold).toBeDefined());
+    await returnLoan();
+    expect(await within(catalog).findByRole('heading', { name: 'Camera' })).toBeVisible();
+    await act(async () => hold?.({ items: [] }));
+    expect(within(catalog).getByRole('heading', { name: 'Camera' })).toBeVisible();
+    expect(within(catalog).getByRole('searchbox')).toHaveValue('TAG');
+    expect(within(catalog).getByRole('textbox', { name: 'Category' })).toHaveValue('Media');
+    expect(within(catalog).getByRole('combobox', { name: 'Availability' })).toHaveValue('true');
+  });
   it('does not restore a stale detail after checkout removes it from filtered results', async () => {
     const catalog = await setup();
     fireEvent.click(within(catalog).getByRole('button', { name: 'View Details' }));
@@ -93,6 +110,19 @@ describe('F08-04 mounted catalog refresh', () => {
     await setup(); const previous = count(); await createInventory();
     expect(await screen.findByText('Inventory saved.')).toBeVisible();
     await waitFor(() => expect(count()).toBe(previous + 1));
+  });
+  it('shows a newly created matching asset in the mounted filtered catalog and rejects a late old read', async () => {
+    const catalog = await setup();
+    expect(within(catalog).queryByRole('heading', { name: 'New camera' })).not.toBeInTheDocument();
+    holdNext = true; fireEvent.click(within(catalog).getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(hold).toBeDefined());
+    await createInventory();
+    expect(await within(catalog).findByRole('heading', { name: 'New camera' })).toBeVisible();
+    await act(async () => hold?.({ items: [asset] }));
+    expect(within(catalog).getByRole('heading', { name: 'New camera' })).toBeVisible();
+    expect(within(catalog).getByRole('searchbox')).toHaveValue('TAG');
+    expect(within(catalog).getByRole('textbox', { name: 'Category' })).toHaveValue('Media');
+    expect(within(catalog).getByRole('combobox', { name: 'Availability' })).toHaveValue('true');
   });
   it.each(['checkout', 'return', 'inventory'] as const)('does not refresh or claim success after uncertain %s', async action => {
     await setup(); failure = 0; const previous = count();

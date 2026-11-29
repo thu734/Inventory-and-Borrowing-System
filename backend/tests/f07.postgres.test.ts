@@ -151,6 +151,34 @@ function error(r: request.Response, status: number, code: string) {
   expect(r.body.data).toBeUndefined();
 }
 describe('F-07 actual PostgreSQL/API contract', () => {
+  it('TEST-F08-06: the same filtered catalog follows checkout, return and serviceability without changing history', async () => {
+    const f = await fixture();
+    const query = { q: f.asset.assetCode, category: 'Media', available: 'true' };
+    const read = async (present: boolean) => {
+      const result = await b.get(assets).query(query);
+      expect(result.status).toBe(200);
+      expect(result.body.data.items.map((item: { id: string }) => item.id)).toEqual(present ? [f.asset.id] : []);
+      const detail = await b.get(`${assets}/${f.asset.id}`);
+      expect(detail.status).toBe(200);
+      expect(detail.body.data.available).toBe(present);
+    };
+    await read(true);
+    const created = await b.post('/api/v1/borrow-requests').set('Origin', origin).set('X-CSRF-Token', bcsrf).send({ assetId: f.asset.id });
+    expect(created.status).toBe(201);
+    const checked = await checkout(created.body.data.id);
+    expect(checked.status).toBe(201);
+    await read(false);
+    const returned = await write(`/api/v1/custodian/loans/${checked.body.data.loan.id}/return`, {});
+    expect(returned.status).toBe(200);
+    await read(true);
+    const before = await state();
+    expect((await write(`${assets}/${f.asset.id}`, { serviceability: 'MAINTENANCE' }, 'patch')).status).toBe(200);
+    await read(false);
+    const after = await state();
+    expect(after.requests).toEqual(before.requests);
+    expect(after.loans).toEqual(before.loans);
+    expect(after.loans[0]).toMatchObject({ id: checked.body.data.loan.id, returnedAt: expect.any(Date), returnedById: custodian });
+  });
   it('CONTROL: existing Borrower catalog and Custodian checkout work', async () => {
     const f = await fixture();
     expect((await b.get(assets)).status).toBe(200);
