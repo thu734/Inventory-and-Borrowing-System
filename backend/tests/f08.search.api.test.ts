@@ -24,6 +24,17 @@ beforeAll(async () => {
   authStore.users.set('f08', { id: 'f08', normalizedEmail: 'f08@example.test', displayName: 'F08', role: 'BORROWER', isActive: true, passwordHash: await hashPassword('test-password-123') });
   expect((await agent.post('/api/v1/auth/login').set('Origin', 'http://localhost:5173').send({ email: 'f08@example.test', password: 'test-password-123' })).status).toBe(200);
 });
+
+describe('F08-02 query validation', () => {
+  it.each(['available=TRUE', 'available=FALSE', 'available=yes', 'available=', 'category=' + 'x'.repeat(81), 'category=A&category=B', 'available=true&available=false', 'q=a&q=b', 'unknown=x', 'category=%ZZ', 'q=%E0%A4%A'])('rejects %s safely', async query => {
+    const response = await agent.get(`/api/v1/assets?${query}`);
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('INVALID_INPUT');
+  });
+  it('keeps anonymous callers out of filtered results', async () => {
+    expect((await request(app).get('/api/v1/assets?category=A&available=true')).status).toBe(401);
+  });
+});
 describe('F08-01 catalog search', () => {
   it.each([['  aLpH  ', ['1']], ['gItAl', ['2']], ['missing', []]])('matches %s', async (q, ids) => {
     const response = await agent.get('/api/v1/assets').query({ q });
