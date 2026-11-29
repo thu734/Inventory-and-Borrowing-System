@@ -1,5 +1,7 @@
 # BorrowBase System-Level Software Design Specification
 
+> **Current candidate audit — 29 November 2026 (Asia/Bangkok):** Candidate `81f6245` contains the F-05 return path, F-06 due-date/backfill migrations and active-loan projections, F-07 administration, F-08 filtering, and F-09 completed-history paths. F-10 reporting is not implemented. Local execution and remaining limitations are recorded in the [acceptance matrix](traceability.md#follow-up-execution-and-acceptance-matrix); production and CI remain unverified. Historical approvals and acceptance status are unchanged.
+
 > **Q-02 Final Decision — 12 November 2026**
 >
 > Confirmed by Member 2, the F-04 feature owner.

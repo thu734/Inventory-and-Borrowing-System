@@ -1,6 +1,8 @@
 # F-09 — Borrowing History
 
-Status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 reviewed the F-06/F-09 scope boundary; the concrete interface below is a new selection. Not implemented; tests not executed.**
+Historical status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 reviewed the F-06/F-09 scope boundary; the concrete interface below is a new selection. At that time it was not implemented and tests were not executed.**
+
+Current implementation audit (29 November 2026): candidate `81f6245` implements the bounded borrower/custodian completed-history routes, stores and UI checkpoint slice. UI and PostgreSQL ownership/scope/persistence assertions passed locally; see the [acceptance matrix](../../../traceability.md#follow-up-execution-and-acceptance-matrix) for limits. Full F-09 acceptance is not established.
 
 ## Traceability and scope
 

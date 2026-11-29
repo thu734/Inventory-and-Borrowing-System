@@ -50,6 +50,12 @@ Baseline synchronization committed in `9bab834` on top of `21ad3e3`; this merge 
 
 Exact evidence sources, test files and requirement-level limitations are recorded in [traceability](traceability.md#evidence-register). “Implemented” or “verified locally” does not mean team policy approval or accepted release.
 
+## Current candidate status — 29 November 2026 (Asia/Bangkok)
+
+Release review inspected candidate `81f6245` against baseline `7daa6a9`. F-05 (return), F-06 (due dates/overdue and migrations), F-07 (inventory administration), F-08 (search/filtering), and the bounded F-09 completed-history workflow are implemented in the candidate source. F-10 reporting has no implementation route, store, UI or test and remains planned.
+
+The reviewer executed the non-PostgreSQL backend suite (105 passing tests), frontend suite (109 passing tests), workspace typecheck and production build. Follow-up local PostgreSQL integration/migration, deployment Python, Docker build and readiness checks passed; see the dated [acceptance matrix](traceability.md#follow-up-execution-and-acceptance-matrix) for counts and limitations. CI and production execution were not verified. These facts provide partial coverage, not release acceptance or an approval.
+
 ## Assumptions and policy review
 
 Q-03 and the selected Q-04 due-date/backfill, inventory, search/filtering and reporting-scope policies were confirmed by MoeD3482 in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73) at `b54f722` on 26 November 2026 (Asia/Bangkok). This confirms the reviewed contract baseline, not implementation, test execution or the new input/interface/performance selections dated 28 November 2026.

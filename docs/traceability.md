@@ -2,6 +2,72 @@
 
 This review draft maps the complete [local revised SRS](srs.md) to the [feature inventory](features.md), the [Three-Sprint Plan](sprints/plan.md) and actual verification evidence. It preserves FR/BR/NFR IDs, F-01–F-10, SYS-01/SYS-02 and verification references V-01–V-32. A local SRS edit, implemented behavior and team approval are separate facts; unresolved approval conflicts are identified below.
 
+## Current candidate audit — 29 November 2026
+
+### Follow-up execution and acceptance matrix
+
+This follow-up supersedes the earlier not-run statements in the candidate audit and feature contracts below; those statements describe the initial run only.
+
+Final local gate follow-up: against separately created, migrated and seeded PostgreSQL 16 databases in the labeled disposable local audit container, `npm.cmd test -w backend -- tests/auth.postgres.test.ts` passed 5/5 and `npm.cmd run test:db:foundation` passed 5/5 (zero failures/skips). Together with the previously recorded F-02–F-07 suites these complete the identified local S1 database regression; the earlier regression-partial rows below predate this follow-up. A synthetic Borrower request and its session survived an actual restart of the local application process: the same request, status and Asset were retrieved after its PID changed, against the disposable foundation database. This does not test a returned Loan or completed-history UI across a process restart, so F05-09 and F09-06 remain partial.
+
+`npm.cmd audit --omit=dev --json` reported four high-severity package entries: `deepmerge-ts` 7.1.5 (GHSA-ggr8-5vv4-36mx, stack exhaustion on recursive object graphs) and `effect` 3.21.0 (GHSA-7589-6fvf-x4pw, regular-expression denial of service), plus their affected dependents `@prisma/config` 6.19.3 and `prisma` 6.19.3. Inspection of the built runtime image found no directories for any of these four packages, including nested copies. The build target used for the maintenance image installs the full dependencies, so these findings remain relevant to build/migration tooling; exploitability in that workflow was not established. The audit proposes a major Prisma upgrade, which was not applied. This assessment is limited to these four findings, not a comprehensive image vulnerability scan.
+
+The PR workflow's `CI evidence summary` requires successful Typecheck and build, Unit/API/UI, PostgreSQL integration and Docker build jobs. Repository branch-protection requirements and actual GitHub CI results were not verified. Approval, CI and release policy remain separate from local results.
+
+Additional isolated PostgreSQL regressions: `npm.cmd test -w backend -- tests/f03.postgres.test.ts` passed 31 and `npm.cmd test -w backend -- tests/f04.postgres.test.ts` passed 19, with no failures or skips. The authentication PostgreSQL suite and foundation suite were not rerun, so full database regression remains partial. `docker build -t borrowbase-audit-nov29:local .` passed; the resulting local container returned 200 for both `/api/health` and `/api/ready` against an isolated database. Its install reported four high-severity npm audit findings requiring triage. Image build/readiness are not CI or production evidence.
+
+Follow-up runs used `81f6245` with the pre-existing Dockerfile/package.json changes and these documentation changes; no application or test source changed. Fresh, local, isolated PostgreSQL 16 audit databases were migrated with all five migrations. `npm.cmd test -w backend -- tests/<file>` passed for `f05.postgres.test.ts` (22), `f06.checkout.postgres.test.ts` (5), `f06.loans.postgres.test.ts` (13, including F-09), `f07.postgres.test.ts` (40), and `f02.postgres.test.ts` (11, including F-08). All report zero failures and no skips. The earlier 105 non-PostgreSQL backend and 109 UI tests, typecheck and build were run on the same application/workspace configuration; the F-06 migration/gate run passed 11. WSL `python3 -B -m unittest discover -s /mnt/f/KMUTT CPE SE Project/borrowbase-release-check/deploy/tests -p test_*.py -v` (path passed as one argument) ran 49 tests, all passed, none skipped. No CI or production execution is implied.
+
+PASS means the mapped assertions passed, not formal acceptance; PARTIAL identifies an untested part. PostgreSQL F-05, F-06 and F-07 references below are in the files named above; UI references are under `frontend/src/features`.
+
+| AC | Actual executed assertions and result |
+|---|---|
+| F05-01 | PASS: F05-01/02 authoritative fields and persisted return. |
+| F05-02 | PASS: F05-03 six denied callers and unchanged rows. |
+| F05-03 | PASS: F05-04 repeat and synchronized returns. |
+| F05-04 | PASS: F05-05/06 serviceability and derived availability. |
+| F05-05 | PASS: F05-07 preserved request states. |
+| F05-06 | PASS: F05-08 forced both lock orderings. |
+| F05-07 | PASS: F05-09 injected failure and unchanged rows. |
+| F05-08 | PASS: F05-10 invalid ID, missing ID and clock-before-checkout. |
+| F05-09 | PARTIAL: F05-11 fresh app/client and persisted state passed; actual process restart not tested. |
+| F05-10 | PARTIAL: `custodian/f05.ui.test.tsx` duplicate, refresh and keyboard tests passed; all real-browser recovery states not established. |
+| F05-11 | PARTIAL: non-PostgreSQL and F02/F05 regressions passed; complete S1 PostgreSQL regression not rerun. |
+| F06-01–02 | PASS: checkout PostgreSQL exact 168 hours and forged fields rejected. |
+| F06-03 | PASS: checkout UTC persistence and `f06.loans.ui.test.tsx` Bangkok display. |
+| F06-04–05 | PASS: `unit/f06.overdue.test.ts` boundary and persisted return boundary in loans suite. |
+| F06-06–07 | PASS: `prisma/tests/f06-migration.test.cjs` preservation, empty, partial, repeat and failure; writer guard tests also passed. |
+| F06-08 | PASS: loans suite active read access matrix. |
+| F06-09 | PARTIAL: active views and server status passed UI tests; all recovery states not established. |
+| F06-10 | PARTIAL: F05 and non-PostgreSQL regression passed; complete S1 PostgreSQL regression not rerun. |
+| F07-01–05 | PASS: F07-01–06 model/asset identity, DTO, bounds, immutable/unique codes and preserved references. |
+| F07-06–11 | PASS: F07-07–12 authorization, serviceability, synchronized domain races, reference/no-delete, duplicate creation and injected rollback. |
+| F07-12–13 | PASS: `custodian/f07.ui.test.tsx` validation/recovery and confirmed catalog refresh; F07-15 persisted catalog. |
+| F07-14 | PARTIAL: F05 and non-PostgreSQL regression passed; complete S1 PostgreSQL regression not rerun. |
+| F08-01–03 | PASS: `f02.postgres.test.ts` stored search and exact category/availability AND filters. |
+| F08-04–05 | PASS: `f08.search.api.test.ts` empty/invalid requests and `catalog/f08.ui.test.tsx` empty state. |
+| F08-06 | PASS: F07 PostgreSQL F08-06 checks checkout, return and serviceability. |
+| F08-07 | PARTIAL: no-query compatibility asserted; full deterministic tie ordering remains unestablished. |
+| F08-08 | PARTIAL: catalog and `custodian/f08.refresh.ui.test.tsx` loading/reset/error/keyboard and mounted refresh passed; full browser/accessibility coverage not established. |
+| F08-09 | PARTIAL: F05–F07 PostgreSQL and non-PostgreSQL tests passed; complete S1 PostgreSQL regression not rerun. |
+| F09-01–05 | PASS: loans PostgreSQL F09-01/02 owner isolation, custodian single-department scope, projection/order, exclusions and unauthorized denial. |
+| F09-06 | PARTIAL: fresh Prisma client persistence and `f09.history.ui.test.tsx` empty/error/retry passed; process restart not tested. |
+
+Follow-up: the initial review incorrectly described F-05 security and return/checkout concurrency assertions as missing. `backend/tests/f05.postgres.test.ts` includes anonymous, borrower, inactive, revoked, Origin and CSRF denial with unchanged database state, and forces both return/checkout lock orderings. `backend/tests/f06.loans.postgres.test.ts` already tests borrower ownership, custodian authorization, the single-department scope, and persistence through a fresh Prisma client. These PostgreSQL assertions were not executed in this follow-up. The F-06 migration and writer-cutover suites were executed in the existing local test container: 11 passed, 0 failed, 0 skipped; command `node --test prisma/tests/f06-migration.test.cjs prisma/tests/f06-rollout.test.cjs` with `F06_TEST_CONTAINER=borrowbase-f06-test-release01`. This does not establish application integration or release acceptance.
+
+This dated section supersedes only current-status claims that conflict with candidate `81f6245`; historical records below are retained as historical evidence. Code inspection found implementations for F-05–F-08 and the bounded F-09 history slice. F-10 is still planned: no report endpoint, data store/query, UI, reporting test or performance harness was found.
+
+| Requirement slice | Current code/test mapping | Review state |
+|---|---|---|
+| F-05 / FR-07 | Return route/store, `f05.postgres.test.ts`, `f05.ui.test.tsx` | Implemented; PostgreSQL acceptance assertions not run; UI suite passed. |
+| F-06 / FR-08 | Checkout/active-loan stores, dueAt migrations, `f06.*` PostgreSQL/migration tests, overdue-rule and UI tests | Implemented; unit/UI assertions passed; PostgreSQL/migration assertions not run. |
+| F-07 / FR-09 | Inventory routes/store, `f07.postgres.test.ts`, `f07.ui.test.tsx` | Implemented; UI assertions passed; PostgreSQL acceptance assertions not run. |
+| F-08 / FR-10 | Catalog query route/store, `f08.search.api.test.ts`, catalog/refresh UI tests | Implemented; memory API and UI assertions passed; persistence/filter-combination assertions remain unexecuted. |
+| F-09 / FR-11 | Borrower/Custodian history routes/stores, `f06.loans.postgres.test.ts`, `f09.history.ui.test.tsx` | Bounded workflow implemented; UI assertions passed; role/scope/persistence assertions not run. |
+| F-10 / FR-12 | No implementation/test evidence | Planned Sprint 3 work; outside this Sprint 2 gate. |
+
+Local commands executed in this worktree: `npm.cmd --workspace backend test -- --exclude "**/*.postgres.test.ts"` (105 passed), `npm.cmd run test:ui` (109 passed), `npm.cmd run typecheck` (passed), and `npm.cmd run build` (passed). They ran with pre-existing uncommitted `Dockerfile` and `package.json` changes and therefore are not clean-commit evidence. No PostgreSQL, Docker, deployment, shared-database or production operation occurred.
+
 Historical Sprint 1 baseline synchronization: `9bab834` on top of `21ad3e3`; this merge incorporates Member 2's confirmed Q-02 decision from `e78dc65`. Recorded integrated execution was at `3710af0`; application, schema, migrations and tests have no committed changes between those commits. Evidence was inspected, not rerun during this documentation synchronization. Detailed acceptance criteria/test IDs remain in the feature contracts.
 
 Status meanings: **Verified S1** means the stated local S1 behavior has executed evidence; **Partial** identifies a failed, missing or later-sprint portion; **Planned** means allocated but not executed; **Proposed** identifies a decision awaiting agreement. None means release acceptance. E-01–E-05 refer to the evidence register below. Future regression remains required even where the S1 portion is verified.

@@ -36,7 +36,7 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 # The optional @prisma/client peer installs the CLI, which is not needed at runtime.
 RUN npm ci --omit=dev \
-    && rm -rf node_modules/prisma node_modules/@prisma/config node_modules/deepmerge-ts
+    && rm -rf node_modules/prisma node_modules/@prisma/config node_modules/deepmerge-ts node_modules/effect
 
 FROM base AS runtime
 
