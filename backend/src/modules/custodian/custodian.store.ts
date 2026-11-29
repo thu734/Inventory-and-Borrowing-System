@@ -1,7 +1,8 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ApiError } from '../../app.ts';
-import { assertCheckoutEligible } from './custodian.rules.ts';
+import { assertCheckoutEligible, deriveLoanStatus } from './custodian.rules.ts';
+import type { CompletedLoanDTO } from '../borrowing/borrowing.store.ts';
 
 export interface CustodianAssetDTO {
   id: string;
@@ -36,21 +37,35 @@ export interface CustodianLoanDTO {
   checkedOutAt: string;
 }
 
+export interface ReturnedLoanDTO extends CustodianLoanDTO {
+  returnedAt: string;
+  returnedBy: { id: string; displayName: string };
+}
+
+export interface CheckoutLoanDTO extends CustodianLoanDTO {
+  dueAt: string;
+  overdue: boolean;
+}
+
 export interface CustodianStore {
+  returnLoan(loanId: string, custodianId: string): Promise<ReturnedLoanDTO>;
+
   requests(
     status?: 'PENDING' | 'FULFILLED' | 'CANCELLED'
   ): Promise<CustodianRequestDTO[]>;
 
   request(id: string): Promise<CustodianRequestDTO | null>;
 
-  loans(): Promise<CustodianLoanDTO[]>;
+  loans(): Promise<CheckoutLoanDTO[]>;
+
+  history(): Promise<(CompletedLoanDTO & { borrower: { id: string; displayName: string } })[]>;
 
   checkout(
     requestId: string,
     custodianId: string
   ): Promise<{
     request: CustodianRequestDTO;
-    loan: CustodianLoanDTO;
+    loan: CheckoutLoanDTO;
   }>;
 }
 
@@ -187,18 +202,76 @@ export class PrismaCustodianStore implements CustodianStore {
   }
 
   async loans() {
+    const now = new Date();
     const rows = await this.db.loan.findMany({
       where: {
         returnedAt: null
       },
-      select: loanSelect,
+      select: { ...loanSelect, dueAt: true },
       orderBy: [
         { checkedOutAt: 'desc' },
         { id: 'desc' }
       ]
     });
 
-    return rows.map(loanDTO);
+    return rows.map(row => {
+      if (!row.dueAt) throw new Error('Active Loan is missing its due date.');
+      return { ...loanDTO(row), dueAt: row.dueAt.toISOString(), overdue: deriveLoanStatus(row.dueAt, null, now).overdue };
+    });
+  }
+
+  async history(): Promise<(CompletedLoanDTO & { borrower: { id: string; displayName: string } })[]> {
+    const rows = await this.db.loan.findMany({
+      where: { returnedAt: { not: null } },
+      select: { id: true, borrowRequestId: true, checkedOutAt: true, dueAt: true, returnedAt: true,
+        asset: { select: { id: true, assetCode: true, equipmentModel: { select: { name: true, category: true } } } },
+        borrower: { select: borrowerSelect }, checkedOutBy: { select: borrowerSelect }, returnedBy: { select: borrowerSelect } },
+      orderBy: [{ returnedAt: 'desc' }, { id: 'desc' }]
+    });
+    return rows.map(row => {
+      if (!row.dueAt || !row.returnedAt) throw new Error('Completed Loan data is incomplete.');
+      return { id: row.id, borrowRequestId: row.borrowRequestId,
+        asset: { id: row.asset.id, assetCode: row.asset.assetCode, modelName: row.asset.equipmentModel.name, category: row.asset.equipmentModel.category },
+        borrower: row.borrower, checkedOutBy: row.checkedOutBy, returnedBy: row.returnedBy,
+        checkedOutAt: row.checkedOutAt.toISOString(), dueAt: row.dueAt.toISOString(), returnedAt: row.returnedAt.toISOString(),
+        returnedLate: deriveLoanStatus(row.dueAt, row.returnedAt, row.returnedAt).returnedLate! };
+    });
+  }
+
+  async returnLoan(loanId: string, custodianId: string): Promise<ReturnedLoanDTO> {
+    return this.db.$transaction(async tx => {
+      const initial = await tx.loan.findUnique({ where: { id: loanId }, select: { assetId: true } });
+      if (!initial) throw new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+
+      // Same lock order as request creation, checkout and cancellation: Asset first.
+      await tx.$queryRaw`SELECT "id" FROM "Asset" WHERE "id" = ${initial.assetId} FOR UPDATE`;
+      const rows = await tx.$queryRaw<{
+        id: string; assetId: string; checkedOutAt: Date; returnedAt: Date | null;
+      }[]>`SELECT "id", "assetId", "checkedOutAt", "returnedAt" FROM "Loan" WHERE "id" = ${loanId} FOR UPDATE`;
+      const current = rows[0];
+      if (!current) throw new ApiError(404, 'NOT_FOUND', 'Resource not found.');
+      if (current.assetId !== initial.assetId) {
+        throw new ApiError(409, 'INVALID_LOAN_STATE', 'Loan state changed. Refresh and try again.');
+      }
+      if (current.returnedAt !== null) {
+        throw new ApiError(409, 'LOAN_ALREADY_RETURNED', 'This Loan has already been returned.');
+      }
+      const returnedAt = new Date();
+      if (returnedAt < current.checkedOutAt) {
+        throw new ApiError(409, 'INVALID_LOAN_STATE', 'Return time cannot precede checkout.');
+      }
+      const changed = await tx.loan.updateMany({
+        where: { id: loanId, assetId: initial.assetId, returnedAt: null },
+        data: { returnedAt, returnedById: custodianId }
+      });
+      if (changed.count !== 1) {
+        throw new ApiError(409, 'LOAN_ALREADY_RETURNED', 'This Loan has already been returned.');
+      }
+      const saved = await tx.loan.findUniqueOrThrow({ where: { id: loanId }, select: {
+        ...loanSelect, returnedAt: true, returnedBy: { select: borrowerSelect }
+      } });
+      return { ...loanDTO(saved), returnedAt: saved.returnedAt!.toISOString(), returnedBy: saved.returnedBy! };
+    }, { maxWait: 5000, timeout: 10000 });
   }
 
   async checkout(requestId: string, custodianId: string) {
@@ -299,6 +372,7 @@ export class PrismaCustodianStore implements CustodianStore {
           );
 
           const checkedOutAt = new Date();
+          const dueAt = new Date(checkedOutAt.getTime() + 168 * 60 * 60 * 1000);
 
           // Update request and create Loan atomically.
           await tx.borrowRequest.update({
@@ -317,10 +391,13 @@ export class PrismaCustodianStore implements CustodianStore {
               borrowerId: currentRequest.borrowerId,
               assetId: currentRequest.assetId,
               checkedOutById: custodianId,
-              checkedOutAt
+              checkedOutAt,
+              dueAt
             },
-            select: loanSelect
+            select: { ...loanSelect, dueAt: true }
           });
+
+          if (!createdLoan.dueAt) throw new Error('Checkout Loan is missing its due date.');
 
           const fulfilledRequest =
             await tx.borrowRequest.findUniqueOrThrow({
@@ -332,7 +409,8 @@ export class PrismaCustodianStore implements CustodianStore {
 
           return {
             request: requestDTO(fulfilledRequest),
-            loan: loanDTO(createdLoan)
+            loan: { ...loanDTO(createdLoan), dueAt: createdLoan.dueAt.toISOString(),
+              overdue: deriveLoanStatus(createdLoan.dueAt, null, new Date()).overdue }
           };
         },
         {

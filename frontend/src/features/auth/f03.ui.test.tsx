@@ -107,7 +107,7 @@ describe('F-03 Borrower UI',()=>{
     expect(await screen.findByRole('alert')).toHaveTextContent(status===403?'permission':'cannot be saved');
   });
   it('UI-03 active Loans list opens checkout detail',async()=>{
-    const saved={id:record.id,borrowRequestId:unit.id,checkedOutAt:record.createdAt,asset:unit};
+    const saved={id:record.id,borrowRequestId:unit.id,checkedOutAt:record.createdAt,dueAt:'2026-11-14T00:00:00Z',overdue:false,asset:unit};
     start([async()=>reply({items:[saved]}),async()=>reply(saved)]);
     fireEvent.click(await screen.findByRole('button',{name:'My Active Loans'}));
     fireEvent.click(await screen.findByRole('button',{name:/F03-UNIT/}));

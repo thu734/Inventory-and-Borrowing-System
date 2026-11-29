@@ -96,6 +96,7 @@ describe('F-04 Custodian API security and behavior', () => {
     });
 
     custodianStore = {
+      returnLoan: vi.fn(async () => { throw new Error('Return is not used by F-04 fixtures'); }),
       requests: vi.fn(async status => {
         const items = [pendingRequest, fulfilledRequest];
 
@@ -108,11 +109,12 @@ describe('F-04 Custodian API security and behavior', () => {
         return id === requestId ? pendingRequest : null;
       }),
 
-      loans: vi.fn(async () => [activeLoan]),
+      loans: vi.fn(async () => [{ ...activeLoan, dueAt: '2026-11-19T10:00:00.000Z', overdue: false }]),
+      history: vi.fn(async () => []),
 
       checkout: vi.fn(async () => ({
         request: fulfilledRequest,
-        loan: activeLoan
+        loan: { ...activeLoan, dueAt: '2026-11-19T10:00:00.000Z', overdue: false }
       }))
     };
 
@@ -145,6 +147,13 @@ describe('F-04 Custodian API security and behavior', () => {
       csrf: response.body.data.csrfToken as string
     };
   }
+
+  it('F09-02 returns an empty history collection when no Loans have been returned', async () => {
+    const { agent } = await login('CUSTODIAN');
+    const response = await agent.get('/api/v1/custodian/loan-history');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: { items: [] } });
+  });
 
   it('TEST-F04-01 lists all requests for a Custodian', async () => {
     const { agent } = await login('CUSTODIAN');

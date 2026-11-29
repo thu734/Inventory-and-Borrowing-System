@@ -19,6 +19,7 @@ COPY backend/src ./backend/src
 COPY frontend/src ./frontend/src
 COPY prisma/migrations ./prisma/migrations
 COPY prisma/seed.ts ./prisma/seed.ts
+COPY deploy/f06-migrate-gate.sh ./deploy/f06-migrate-gate.sh
 
 RUN npm run db:generate && npm run build
 USER node
@@ -35,7 +36,7 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 # The optional @prisma/client peer installs the CLI, which is not needed at runtime.
 RUN npm ci --omit=dev \
-    && rm -rf node_modules/prisma node_modules/@prisma/config node_modules/deepmerge-ts
+    && rm -rf node_modules/prisma node_modules/@prisma/config node_modules/deepmerge-ts node_modules/effect
 
 FROM base AS runtime
 

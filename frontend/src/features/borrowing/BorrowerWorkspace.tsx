@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './borrowing.css';
+import { LoanTiming } from '../loans/LoanTiming';
+import { CompletedHistory } from '../loans/CompletedHistory';
 
 export interface SelectedAsset { assetId: string; assetCode?: string; modelName?: string; category?: string }
 interface Asset { id: string; assetCode: string; modelName: string; category: string }
-interface OwnRecord { id: string; asset: Asset; status?: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt?: string; checkedOutAt?: string; cancelledAt?: string | null }
-type View = { kind: 'home' | 'request' | 'requests' | 'loans' | 'request-detail' | 'loan-detail'; id?: string };
+interface OwnRecord { id: string; asset: Asset; status?: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt?: string; checkedOutAt?: string; dueAt?: string; overdue?: boolean; cancelledAt?: string | null }
+type View = { kind: 'home' | 'request' | 'requests' | 'loans' | 'history' | 'request-detail' | 'loan-detail'; id?: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // F-02 public navigation seam: display labels are untrusted text, never authority.
@@ -25,6 +27,7 @@ function selection(): SelectedAsset | null {
 function initialView(): View {
   const hash = window.location.hash;
   if (hash.startsWith('#request?')) return { kind: 'request' };
+  if (hash === '#history') return { kind: 'history' };
   const match = /^#(requests|loans)(?:\/([0-9a-f-]+))?$/.exec(hash);
   if (match) return { kind: match[2] ? (match[1] === 'requests' ? 'request-detail' : 'loan-detail') : match[1] as 'requests' | 'loans', id: match[2] };
   return { kind: 'home' };
@@ -92,7 +95,7 @@ export function BorrowerWorkspace() {
     }).catch(e => { if (active) setError(denied(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [view.kind, view.id, attempt]);
-  function navigate(kind: 'requests' | 'loans', id?: string) {
+  function navigate(kind: 'requests' | 'loans' | 'history', id?: string) {
     const hash = `${kind}${id ? `/${id}` : ''}`;
     if (window.location.hash === `#${hash}`) setAttempt(n => n + 1); else window.location.hash = hash;
   }
@@ -164,7 +167,9 @@ export function BorrowerWorkspace() {
     <nav className="borrowing-nav" aria-label="Borrower records">
       <button onClick={() => navigate('requests')}>My Requests</button>
       <button onClick={() => navigate('loans')}>My Active Loans</button>
+      <button onClick={() => navigate('history')}>Completed History</button>
     </nav>
+    {view.kind === 'history' && <CompletedHistory role="BORROWER" />}
     {view.kind === 'home' && <p>Select equipment from the catalog when available, or open your own records above.</p>}
     {view.kind === 'request' && <section aria-labelledby="request-title">
       <h2 id="request-title">Request selected Asset</h2>
@@ -188,7 +193,8 @@ export function BorrowerWorkspace() {
     }}>Refresh requests</button></div>}
     {!loading && !error && list && (items.length ? <ul className="record-list">{items.map(row => <li key={row.id}>
       <button onClick={() => navigate(isRequest ? 'requests' : 'loans', row.id)}>{row.asset.assetCode} — {row.asset.modelName}</button>
-      <span className={row.status ? `request-status ${row.status.toLowerCase()}` : undefined}>{row.status ?? 'Active Loan'}</span>
+      {isRequest ? <span className={row.status ? `request-status ${row.status.toLowerCase()}` : undefined}>{row.status}</span>
+        : <LoanTiming checkedOutAt={row.checkedOutAt} dueAt={row.dueAt} overdue={row.overdue} />}
       {row.cancelledAt && <span>Cancelled: <time dateTime={row.cancelledAt}>{new Date(row.cancelledAt).toLocaleString()}</time></span>}
       {isRequest && cancelControls(row)}
     </li>)}</ul> : <p>{isRequest ? 'No requests yet.' : 'No active Loans.'}</p>)}
@@ -196,7 +202,8 @@ export function BorrowerWorkspace() {
       <p>{detail.asset.assetCode} — {detail.asset.modelName}</p><p>{detail.asset.category}</p>
       {detail.status && <p className={`request-status ${detail.status.toLowerCase()}`}>{detail.status}</p>}
       {detail.cancelledAt && <p>Cancelled: <time dateTime={detail.cancelledAt}>{new Date(detail.cancelledAt).toLocaleString()}</time></p>}
-      <p>{isRequest ? 'Requested' : 'Checked out'}: <time dateTime={detail.createdAt ?? detail.checkedOutAt}>{new Date(detail.createdAt ?? detail.checkedOutAt ?? '').toLocaleString()}</time></p>
+      {isRequest ? <p>Requested: <time dateTime={detail.createdAt}>{new Date(detail.createdAt ?? '').toLocaleString()}</time></p>
+        : <LoanTiming checkedOutAt={detail.checkedOutAt} dueAt={detail.dueAt} overdue={detail.overdue} />}
       <p className="record-id">Record: {detail.id}</p>
       {isRequest && cancelControls(detail)}
       <button onClick={() => navigate(isRequest ? 'requests' : 'loans')}>Back to list</button>

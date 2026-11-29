@@ -3,6 +3,15 @@ import { ApiError } from '../../app.ts';
 
 type RequestStatus = 'PENDING' | 'FULFILLED' | 'CANCELLED';
 
+export function deriveLoanStatus(dueAt: Date, returnedAt: Date | null, now: Date): {
+  overdue: boolean; returnedLate: boolean | null;
+} {
+  return {
+    overdue: returnedAt === null && now.getTime() > dueAt.getTime(),
+    returnedLate: returnedAt === null ? null : returnedAt.getTime() > dueAt.getTime()
+  };
+}
+
 type Serviceability =
   | 'SERVICEABLE'
   | 'MAINTENANCE'

@@ -1,0 +1,46 @@
+.inventory-administration {
+  min-width: 0;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 24px;
+}
+.inventory-administration h3:focus {
+  outline: 3px solid #f59e0b;
+  outline-offset: 4px;
+}
+.inventory-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 24px;
+}
+.inventory-administration form {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+}
+.inventory-administration input,
+.inventory-administration select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+}
+.inventory-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.inventory-list li {
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.inventory-administration button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
