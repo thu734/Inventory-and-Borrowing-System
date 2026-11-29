@@ -204,3 +204,65 @@ describe('F09-01 Borrower completed Loan history', () => {
     }
   });
 });
+
+describe('F09-02 Custodian completed Loan history', () => {
+  it('lists both Borrowers’ returned Loans with the exact department projection and excludes active and cancelled records', async () => {
+    const asset = await db.asset.create({ data: { assetCode: `F09-CANCEL-${randomUUID()}`, equipmentModelId: modelId } });
+    assetIds.push(asset.id);
+    const cancelled = await db.borrowRequest.create({ data: { borrowerId: ids.a!, assetId: asset.id, status: 'CANCELLED', cancelledAt: new Date() } });
+    const custodian = await login('custodian');
+    const response = await custodian.get('/api/v1/custodian/loan-history');
+    expect(response.status).toBe(200);
+    expect(Object.keys(response.body.data)).toEqual(['items']);
+    const items = response.body.data.items as { id: string; borrowRequestId: string }[];
+    expect(items.map(x => x.id)).toEqual(expect.arrayContaining([loans.ownReturned, loans.foreignReturned]));
+    expect(items.map(x => x.id)).not.toContain(loans.future);
+    expect(items.map(x => x.id)).not.toContain(loans.foreign);
+    expect(items.map(x => x.borrowRequestId)).not.toContain(cancelled.id);
+    const saved = await db.loan.findUniqueOrThrow({ where: { id: loans.foreignReturned! }, include: { asset: { include: { equipmentModel: true } } } });
+    expect(items).toContainEqual({ id: saved.id, borrowRequestId: saved.borrowRequestId,
+      asset: { id: saved.asset.id, assetCode: saved.asset.assetCode, modelName: saved.asset.equipmentModel.name, category: saved.asset.equipmentModel.category },
+      borrower: { id: ids.b, displayName: 'b' }, checkedOutBy: { id: ids.custodian, displayName: 'custodian' }, returnedBy: { id: ids.custodian, displayName: 'custodian' },
+      checkedOutAt: saved.checkedOutAt.toISOString(), dueAt: saved.dueAt!.toISOString(), returnedAt: saved.returnedAt!.toISOString(), returnedLate: true });
+  });
+  it('requires an active Custodian and rejects queries without leaking details', async () => {
+    const custodian = await login('custodian'), borrower = await login('a');
+    const hash = await hashPassword(password);
+    const user = await db.user.create({ data: { normalizedEmail: `inactive-c-${suffix}@example.test`, displayName: 'inactive-c', role: 'CUSTODIAN', passwordHash: hash } });
+    userIds.push(user.id);
+    const inactive = await login('inactive-c');
+    await db.user.update({ where: { id: user.id }, data: { isActive: false } });
+    for (const result of [await request(app).get('/api/v1/custodian/loan-history'), await inactive.get('/api/v1/custodian/loan-history')]) {
+      expect(result.status).toBe(401); expect(result.body.error.code).toBe('UNAUTHENTICATED'); expect(result.body.data).toBeUndefined();
+    }
+    const denied = await borrower.get('/api/v1/custodian/loan-history');
+    expect(denied.status).toBe(403); expect(denied.body.error.code).toBe('FORBIDDEN'); expect(denied.body.data).toBeUndefined();
+    const invalid = await custodian.get('/api/v1/custodian/loan-history?borrower=x');
+    expect(invalid.status).toBe(400); expect(invalid.body.error.code).toBe('INVALID_INPUT'); expect(invalid.body.data).toBeUndefined();
+  });
+  it('orders equal return instants by descending id and uses the strict late boundary', async () => {
+    const time = new Date('2022-01-08T00:00:00Z'), added: string[] = [];
+    for (const offset of [0, 1]) {
+      const asset = await db.asset.create({ data: { assetCode: `F09-C-${randomUUID()}`, equipmentModelId: modelId } }); assetIds.push(asset.id);
+      const req = await db.borrowRequest.create({ data: { borrowerId: ids.b!, assetId: asset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+      const row = await db.loan.create({ data: { borrowRequestId: req.id, borrowerId: ids.b!, assetId: asset.id, checkedOutById: ids.custodian!, checkedOutAt,
+        dueAt: new Date(time.getTime() - offset), returnedAt: time, returnedById: ids.custodian! } }); added.push(row.id);
+    }
+    const response = await (await login('custodian')).get('/api/v1/custodian/loan-history');
+    expect(response.status).toBe(200);
+    const items = response.body.data.items as { id: string; returnedAt: string; returnedLate: boolean }[];
+    const selected = items.filter(x => added.includes(x.id));
+    expect(selected.map(x => x.id)).toEqual([...added].sort().reverse());
+    expect(selected.find(x => x.id === added[0])?.returnedLate).toBe(false);
+    expect(selected.find(x => x.id === added[1])?.returnedLate).toBe(true);
+    expect(items.map(x => x.returnedAt)).toEqual([...items.map(x => x.returnedAt)].sort().reverse());
+  });
+  it('returns a sanitized error for an incomplete legacy return', async () => {
+    await db.loan.update({ where: { id: loans.foreignReturned! }, data: { returnedById: null } });
+    try {
+      const response = await (await login('custodian')).get('/api/v1/custodian/loan-history');
+      expect(response.status).toBe(500); expect(response.body.error.code).toBe('INTERNAL_ERROR');
+      expect(response.body.data).toBeUndefined(); expect(JSON.stringify(response.body)).not.toContain('incomplete');
+    } finally { await db.loan.update({ where: { id: loans.foreignReturned! }, data: { returnedById: ids.custodian! } }); }
+  });
+});
