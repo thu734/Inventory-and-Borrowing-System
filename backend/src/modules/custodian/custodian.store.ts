@@ -2,6 +2,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ApiError } from '../../app.ts';
 import { assertCheckoutEligible, deriveLoanStatus } from './custodian.rules.ts';
+import type { CompletedLoanDTO } from '../borrowing/borrowing.store.ts';
 
 export interface CustodianAssetDTO {
   id: string;
@@ -56,6 +57,8 @@ export interface CustodianStore {
   request(id: string): Promise<CustodianRequestDTO | null>;
 
   loans(): Promise<CheckoutLoanDTO[]>;
+
+  history(): Promise<(CompletedLoanDTO & { borrower: { id: string; displayName: string } })[]>;
 
   checkout(
     requestId: string,
@@ -214,6 +217,24 @@ export class PrismaCustodianStore implements CustodianStore {
     return rows.map(row => {
       if (!row.dueAt) throw new Error('Active Loan is missing its due date.');
       return { ...loanDTO(row), dueAt: row.dueAt.toISOString(), overdue: deriveLoanStatus(row.dueAt, null, now).overdue };
+    });
+  }
+
+  async history(): Promise<(CompletedLoanDTO & { borrower: { id: string; displayName: string } })[]> {
+    const rows = await this.db.loan.findMany({
+      where: { returnedAt: { not: null } },
+      select: { id: true, borrowRequestId: true, checkedOutAt: true, dueAt: true, returnedAt: true,
+        asset: { select: { id: true, assetCode: true, equipmentModel: { select: { name: true, category: true } } } },
+        borrower: { select: borrowerSelect }, checkedOutBy: { select: borrowerSelect }, returnedBy: { select: borrowerSelect } },
+      orderBy: [{ returnedAt: 'desc' }, { id: 'desc' }]
+    });
+    return rows.map(row => {
+      if (!row.dueAt || !row.returnedAt || !row.returnedBy) throw new Error('Completed Loan data is incomplete.');
+      return { id: row.id, borrowRequestId: row.borrowRequestId,
+        asset: { id: row.asset.id, assetCode: row.asset.assetCode, modelName: row.asset.equipmentModel.name, category: row.asset.equipmentModel.category },
+        borrower: row.borrower, checkedOutBy: row.checkedOutBy, returnedBy: row.returnedBy,
+        checkedOutAt: row.checkedOutAt.toISOString(), dueAt: row.dueAt.toISOString(), returnedAt: row.returnedAt.toISOString(),
+        returnedLate: deriveLoanStatus(row.dueAt, row.returnedAt, row.returnedAt).returnedLate! };
     });
   }
 
