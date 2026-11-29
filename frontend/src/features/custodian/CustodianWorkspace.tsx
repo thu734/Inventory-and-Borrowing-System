@@ -62,7 +62,7 @@ function messageFromError(error: unknown): string {
     : 'Unable to complete this operation.';
 }
 
-export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
+export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged }: { onCheckout?: () => void; onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
   const { session, retry } = useAuth();
 
   const [inventoryActive, setInventoryActive] = useState(false);
@@ -176,6 +176,7 @@ export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onRetur
 
       setSuccess(result);
       setRefreshVersion(version => version + 1);
+      onCheckout?.();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         retry();
@@ -184,7 +185,7 @@ export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onRetur
       const uncertain =
         !(error instanceof ApiError) ||
         error.status === 0 ||
-        error.status >= 500;
+        error.status >= 500 || (error.status >= 200 && error.status < 300);
 
       if (uncertain) {
         setUncertainId(requestId);
@@ -221,7 +222,7 @@ export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onRetur
       onReturned?.();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) retry();
-      const uncertain = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+      const uncertain = !(error instanceof ApiError) || error.status === 0 || error.status >= 500 || (error.status >= 200 && error.status < 300);
       if (uncertain) setUncertainReturnId(loanId);
       setConfirmReturnId(null);
       setReturnError(messageFromError(error) + (uncertain
