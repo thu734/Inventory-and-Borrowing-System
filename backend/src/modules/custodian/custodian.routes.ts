@@ -149,6 +149,11 @@ export function mountCustodianRoutes(
     }
   );
 
+  // GET /api/v1/custodian/loan-history (shared single-department scope)
+  auth.app.get(`${base}/loan-history`, ...guards, noQuery, async (_req, res, next) => {
+    try { res.json({ data: { items: await store.history() } }); } catch (error) { next(error); }
+  });
+
   // POST /api/v1/custodian/loans/:loanId/return
   auth.app.post(
     `${base}/loans/:loanId/return`,

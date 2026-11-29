@@ -149,3 +149,54 @@ describe('F08-04 mounted catalog refresh', () => {
     expect(count()).toBe(previous);
   });
 });
+
+describe('F08/F09 combined return refresh', () => {
+  it('refreshes both mounted filtered catalog and history after return while discarding both stale reads', async () => {
+    const base = mocks.request.getMockImplementation()!;
+    let oldHistory!: (value: { items: never[] }) => void;
+    let holdHistory = false;
+    const completed = { id: 'loan', borrowRequestId: 'request', asset, borrower: pending.borrower,
+      checkedOutAt: loan.checkedOutAt, dueAt: loan.dueAt, returnedAt: '2026-12-06T00:00:00.000Z', returnedLate: true,
+      checkedOutBy: { id: 'c', displayName: 'Custodian' }, returnedBy: { id: 'c', displayName: 'Custodian' } };
+    mocks.request.mockImplementation((path: string, options?: { body?: object }) => {
+      if (path === '/custodian/loan-history') {
+        if (holdHistory) { holdHistory = false; return new Promise(resolve => { oldHistory = resolve; }); }
+        return Promise.resolve({ items: available ? [completed] : [] });
+      }
+      return base(path, options);
+    });
+    const catalog = await setup(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Completed History' }));
+    expect(await screen.findByText('No completed Loans.')).toBeVisible();
+    holdNext = true; fireEvent.click(within(catalog).getByRole('button', { name: 'Search' }));
+    holdHistory = true; fireEvent.click(screen.getByRole('button', { name: 'Refresh history' }));
+    await waitFor(() => { expect(hold).toBeDefined(); expect(oldHistory).toBeDefined(); });
+    await returnLoan();
+    expect(await within(catalog).findByRole('heading', { name: 'Camera' })).toBeVisible();
+    const table = await screen.findByRole('table', { name: 'Completed History' });
+    expect(table).toHaveTextContent('TAG'); expect(table).toHaveTextContent('Borrower');
+    expect(within(catalog).getByRole('searchbox')).toHaveValue('TAG');
+    expect(within(catalog).getByRole('textbox', { name: 'Category' })).toHaveValue('Media');
+    expect(within(catalog).getByRole('combobox', { name: 'Availability' })).toHaveValue('true');
+    await act(async () => { hold?.({ items: [] }); oldHistory({ items: [] }); });
+    expect(within(catalog).getByRole('heading', { name: 'Camera' })).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Completed History' })).toHaveTextContent('TAG');
+  });
+  it.each([0, 409, 200])('does not refresh either view after unconfirmed return %s', async status => {
+    const base = mocks.request.getMockImplementation()!;
+    mocks.request.mockImplementation((path: string, options?: { body?: object }) =>
+      path === '/custodian/loan-history' ? Promise.resolve({ items: [] }) : base(path, options));
+    const catalog = await setup(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Completed History' }));
+    expect(await screen.findByText('No completed Loans.')).toBeVisible();
+    const beforeCatalog = count();
+    const beforeHistory = mocks.request.mock.calls.filter(([path]) => path === '/custodian/loan-history').length;
+    failure = status; await returnLoan();
+    expect(await screen.findByText(/Mutation failed/)).toBeVisible();
+    expect(screen.queryByText('Return successful')).not.toBeInTheDocument();
+    expect(within(catalog).getByText('No equipment matches your filters.')).toBeVisible();
+    expect(screen.getByText('No completed Loans.')).toBeVisible();
+    expect(count()).toBe(beforeCatalog);
+    expect(mocks.request.mock.calls.filter(([path]) => path === '/custodian/loan-history')).toHaveLength(beforeHistory);
+  });
+});

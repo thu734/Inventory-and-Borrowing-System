@@ -30,6 +30,9 @@ export function mountBorrowingRoutes(auth: ReturnType<typeof createApp>, store: 
         res.json({ data: await store.cancel(owner(res), parsedId.data) });
       } catch (error) { next(error); }
     });
+  auth.app.get(`${base}/me/loan-history`, ...guards, noQuery, async (_req, res, next) => {
+    try { res.json({ data: { items: await store.history(owner(res)) } }); } catch (error) { next(error); }
+  });
   for (const [path, list, detail] of [
     ['borrow-requests', store.requests.bind(store), store.request.bind(store)],
     ['loans', store.loans.bind(store), store.loan.bind(store)],

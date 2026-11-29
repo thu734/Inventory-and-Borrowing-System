@@ -110,6 +110,7 @@ describe('F-04 Custodian API security and behavior', () => {
       }),
 
       loans: vi.fn(async () => [{ ...activeLoan, dueAt: '2026-11-19T10:00:00.000Z', overdue: false }]),
+      history: vi.fn(async () => []),
 
       checkout: vi.fn(async () => ({
         request: fulfilledRequest,
@@ -146,6 +147,13 @@ describe('F-04 Custodian API security and behavior', () => {
       csrf: response.body.data.csrfToken as string
     };
   }
+
+  it('F09-02 returns an empty history collection when no Loans have been returned', async () => {
+    const { agent } = await login('CUSTODIAN');
+    const response = await agent.get('/api/v1/custodian/loan-history');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: { items: [] } });
+  });
 
   it('TEST-F04-01 lists all requests for a Custodian', async () => {
     const { agent } = await login('CUSTODIAN');
