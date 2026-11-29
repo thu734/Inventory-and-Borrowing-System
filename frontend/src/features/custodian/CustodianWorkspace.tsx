@@ -5,6 +5,7 @@ import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './custodian.css';
 import { formatBangkok, LoanTiming } from '../loans/LoanTiming';
+import { CompletedHistory } from '../loans/CompletedHistory';
 
 type RequestStatus = 'PENDING' | 'FULFILLED' | 'CANCELLED';
 
@@ -65,6 +66,8 @@ export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onRetur
   const { session, retry } = useAuth();
 
   const [inventoryActive, setInventoryActive] = useState(false);
+  const [historyActive, setHistoryActive] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [filter, setFilter] = useState<Filter>('PENDING');
   const [requests, setRequests] = useState<CustodianRequest[]>([]);
   const [loans, setLoans] = useState<CustodianLoan[]>([]);
@@ -214,6 +217,7 @@ export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onRetur
       setConfirmReturnId(null);
       setReturnSuccess(result);
       setRefreshVersion(version => version + 1);
+      setHistoryVersion(version => version + 1);
       onReturned?.();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) retry();
@@ -258,6 +262,8 @@ export function CustodianWorkspace({ onReturned, onInventoryChanged }: { onRetur
         setInventoryActive(true);
         const heading = document.getElementById('inventory-heading'); heading?.focus(); heading?.scrollIntoView?.({ block: 'start' });
       }}>Manage Inventory</button>
+      <button type="button" className="custodian-button" onClick={() => setHistoryActive(value => !value)} aria-expanded={historyActive}>Completed History</button>
+      {historyActive && <CompletedHistory role="CUSTODIAN" refreshVersion={historyVersion} />}
 
       {success && (
         <div className="custodian-success" role="status">

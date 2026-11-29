@@ -34,7 +34,7 @@ describe('F09 checkpoint history UI', () => {
     render(<BorrowerWorkspace />);
     fireEvent.click(screen.getByRole('button', { name: 'My Active Loans' }));
     expect(await screen.findByText('No active Loans.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Completed History' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Your borrowing records' })).getByRole('button', { name: 'Completed History' }));
     const table = await screen.findByRole('table', { name: 'Completed History' });
     expect(within(table).getByText('TAG-1')).toBeVisible();
     expect(table).toHaveTextContent('Camera'); expect(table).toHaveTextContent('Media');
@@ -64,7 +64,7 @@ describe('F09 checkpoint history UI', () => {
     mocks.request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     render(<BorrowerWorkspace />);
     fireEvent.click(screen.getByRole('button', { name: 'Completed History' }));
-    expect(screen.getByRole('status', { name: 'History loading' })).toBeVisible();
+    expect(await screen.findByRole('status', { name: 'History loading' })).toBeVisible();
     await act(async () => finish({ items: [] }));
     expect(await screen.findByText('No completed Loans.')).toBeVisible();
     mocks.request.mockRejectedValueOnce(new Error('History unavailable'));
@@ -72,6 +72,18 @@ describe('F09 checkpoint history UI', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('History unavailable');
     fireEvent.click(screen.getByRole('button', { name: 'Retry history' }));
     expect(await screen.findByText('No completed Loans.')).toBeVisible();
+  });
+  it('reads the returned loan in Borrower history and removes it from active loans without a page reload', async () => {
+    render(<><BorrowerWorkspace /><CustodianWorkspace /></>);
+    fireEvent.click(screen.getByRole('button', { name: 'My Active Loans' }));
+    expect(await screen.findByRole('button', { name: /TAG-1/ })).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'Return' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm return' }));
+    expect(await screen.findByText('Return successful')).toBeVisible();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Your borrowing records' })).getByRole('button', { name: 'Completed History' }));
+    expect(await screen.findByRole('table', { name: 'Completed History' })).toHaveTextContent('TAG-1');
+    fireEvent.click(screen.getByRole('button', { name: 'My Active Loans' }));
+    expect(await within(screen.getByRole('region', { name: 'Your borrowing records' })).findByText('No active Loans.')).toBeVisible();
   });
   it.each([0, 409])('does not refresh history after return failure %s', async status => {
     failure = status;
