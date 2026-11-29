@@ -139,6 +139,51 @@ afterAll(async () => {
 });
 
 describe('F-02 real PostgreSQL integration', () => {
+  it('F08-02 filters exact category and derived availability with AND semantics', async () => {
+    const free = await createAsset('FILTER-free');
+    const loaned = await createAsset('FILTER-loaned');
+    const returned = await createAsset('FILTER-returned');
+    const maintenance = await createAsset('FILTER-maintenance', 'MAINTENANCE');
+    const retired = await createAsset('FILTER-retired', 'RETIRED');
+    for (const [asset, isReturned] of [[loaned, false], [returned, true]] as const) {
+      const req = await db.borrowRequest.create({ data: { assetId: asset.id, borrowerId } });
+      await db.borrowRequest.update({ where: { id: req.id }, data: { status: 'FULFILLED', fulfilledAt: new Date() } });
+      await db.loan.create({ data: { assetId: asset.id, borrowerId, borrowRequestId: req.id, checkedOutById: custodianId,
+        ...(isReturned ? { returnedAt: new Date(), returnedById: custodianId } : {}) } });
+    }
+    const agent = await login('CUSTODIAN');
+    const query = async (params: Record<string, string>) => {
+      const response = await agent.get('/api/v1/assets').query(params);
+      expect(response.status).toBe(200);
+      return response.body.data.items as { id: string; available: boolean; category: string }[];
+    };
+    const base = { q: `${suffix}-FILTER` };
+    const all = await query(base);
+    expect(all.map(x => x.id)).toEqual([free.id, loaned.id, maintenance.id, retired.id, returned.id]);
+    expect((await query({ ...base, category: 'f02 testing' }))).toEqual([]);
+    expect((await query({ ...base, category: 'F02 Testing', available: 'true' })).map(x => x.id)).toEqual([free.id, returned.id]);
+    expect((await query({ ...base, category: 'F02 Testing', available: 'false' })).map(x => x.id)).toEqual([loaned.id, maintenance.id, retired.id]);
+    expect((await query({ ...base, category: 'other', available: 'true' }))).toEqual([]);
+    const unfiltered = await query({});
+    expect(unfiltered.some(x => x.id === free.id)).toBe(true);
+    expect((await query({ category: 'F02 Testing' })).some(x => x.id === free.id)).toBe(true);
+    expect((await query({ available: 'true' })).some(x => x.id === free.id)).toBe(true);
+    expect((await query({ available: 'false' })).some(x => x.id === loaned.id)).toBe(true);
+    const borrower = await login('BORROWER');
+    expect((await borrower.get('/api/v1/assets').query({ category: 'F02 Testing', available: 'true' })).status).toBe(200);
+  });
+  it('F08-01 searches stored codes and model names case-insensitively', async () => {
+    const asset = await createAsset('MiXeD-Code');
+    const agent = await login('BORROWER');
+    for (const q of ['  mIxEd-cOd  ', `mOdEl ${suffix}`]) {
+      const response = await agent.get('/api/v1/assets').query({ q });
+      expect(response.status).toBe(200);
+      expect(response.body.data.items.some((item: { id: string }) => item.id === asset.id)).toBe(true);
+    }
+    const missing = await agent.get('/api/v1/assets').query({ q: `absent-${suffix}` });
+    expect(missing.status).toBe(200);
+    expect(missing.body.data.items).toEqual([]);
+  });
   it('PG-01 lists assets sorted by assetCode', async () => {
     const second = await createAsset('B');
     const first = await createAsset('A');
