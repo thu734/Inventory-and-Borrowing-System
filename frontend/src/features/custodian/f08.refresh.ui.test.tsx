@@ -1,0 +1,110 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../app/App';
+import { ApiError } from '../../lib/api-client';
+
+const mocks = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock('../../lib/api-client', async original => ({ ...await original<typeof import('../../lib/api-client')>(), request: mocks.request }));
+vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'c', displayName: 'Custodian', role: 'CUSTODIAN' }, csrfToken: 'csrf' }, loading: false, retry: vi.fn(), logout: vi.fn() }) }));
+const asset = { id: 'asset', assetCode: 'TAG', modelName: 'Camera', category: 'Media', serviceability: 'SERVICEABLE', available: true };
+const pending = { id: 'request', borrower: { id: 'b', displayName: 'Borrower' }, status: 'PENDING', createdAt: '2026-11-28T00:00:00Z', fulfilledAt: null, asset };
+const loan = { id: 'loan', borrowRequestId: 'request', borrower: pending.borrower, asset: { ...asset, available: false }, checkedOutAt: '2026-11-28T00:00:00Z', dueAt: '2026-12-05T00:00:00Z', overdue: false };
+const filtered = '/assets?q=TAG&category=Media&available=true';
+let available: boolean;
+let failure: number | null;
+let hold: ((value: { items: typeof asset[] }) => void) | undefined;
+let holdNext: boolean;
+beforeEach(() => {
+  available = true; failure = null; hold = undefined; holdNext = false; mocks.request.mockReset();
+  mocks.request.mockImplementation(async (path: string, options?: { body?: object }) => {
+    if (path === '/assets' && options?.body) { if (failure !== null) throw new ApiError(failure, 'Mutation failed'); return asset; }
+    if (path === '/assets' || path === filtered) {
+      if (holdNext && path === filtered) { holdNext = false; return new Promise(resolve => { hold = resolve; }); }
+      return { items: available ? [asset] : [] };
+    }
+    if (path.startsWith('/custodian/borrow-requests') && !options?.body) return { items: [pending] };
+    if (path === '/custodian/loans') return { items: [loan] };
+    if (path === '/equipment-models') return { items: [{ id: 'model', name: 'Camera', category: 'Media', description: null }] };
+    if (options?.body && (path.endsWith('/checkout') || path.endsWith('/return'))) {
+      if (failure !== null) throw new ApiError(failure, 'Mutation failed');
+      available = path.endsWith('/return');
+      return path.endsWith('/checkout') ? { request: pending, loan } : loan;
+    }
+    throw new Error(`Unexpected route ${path}`);
+  });
+});
+async function setup() {
+  render(<App />);
+  const catalog = screen.getByRole('region', { name: 'Equipment Catalog' });
+  await within(catalog).findByRole('heading', { name: 'Camera' });
+  fireEvent.change(within(catalog).getByRole('searchbox'), { target: { value: 'TAG' } });
+  fireEvent.change(within(catalog).getByRole('textbox', { name: 'Category' }), { target: { value: 'Media' } });
+  fireEvent.change(within(catalog).getByRole('combobox', { name: 'Availability' }), { target: { value: 'true' } });
+  fireEvent.click(within(catalog).getByRole('button', { name: 'Search' }));
+  await waitFor(() => expect(mocks.request).toHaveBeenCalledWith(filtered));
+  await within(catalog).findByRole('heading', { name: 'Camera' });
+  return catalog;
+}
+const count = () => mocks.request.mock.calls.filter(([path]) => path === filtered).length;
+async function checkout() { fireEvent.click(await screen.findByRole('button', { name: 'Checkout' })); fireEvent.click(screen.getByRole('button', { name: 'Confirm checkout' })); }
+async function returnLoan() { fireEvent.click(await screen.findByRole('button', { name: 'Return' })); fireEvent.click(screen.getByRole('button', { name: 'Confirm return' })); }
+async function createInventory() {
+  fireEvent.click(screen.getByRole('button', { name: 'Manage Inventory' }));
+  const inventory = screen.getByRole('region', { name: 'Inventory Administration' });
+  const form = within(inventory).getByRole('form', { name: 'Register Asset' });
+  await within(form).findByRole('option', { name: 'Camera (Media)' });
+  await waitFor(() => expect(within(form).getByRole('button', { name: 'Register Asset' })).toBeEnabled());
+  fireEvent.change(within(form).getByLabelText('Equipment Model'), { target: { value: 'model' } });
+  fireEvent.change(within(form).getByLabelText('Asset code'), { target: { value: 'NEW' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Register Asset' }));
+}
+describe('F08-04 mounted catalog refresh', () => {
+  it('refreshes the same filtered catalog after confirmed checkout and ignores older reads', async () => {
+    const catalog = await setup();
+    holdNext = true; fireEvent.click(within(catalog).getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(hold).toBeDefined());
+    const previous = count(); await checkout();
+    expect(await screen.findByText('Checkout successful')).toBeVisible();
+    await waitFor(() => expect(count()).toBe(previous + 1));
+    expect(await within(catalog).findByText('No equipment matches your filters.')).toBeVisible();
+    await act(async () => hold?.({ items: [asset] }));
+    expect(within(catalog).queryByRole('heading', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(within(catalog).getByRole('searchbox')).toHaveValue('TAG');
+    expect(within(catalog).getByRole('combobox', { name: 'Availability' })).toHaveValue('true');
+  });
+  it('refreshes the same filtered catalog after confirmed return', async () => {
+    const catalog = await setup(); const previous = count(); await returnLoan();
+    expect(await screen.findByText('Return successful')).toBeVisible();
+    await waitFor(() => expect(count()).toBe(previous + 1));
+    expect(within(catalog).getByRole('textbox', { name: 'Category' })).toHaveValue('Media');
+  });
+  it('refreshes the same filtered catalog after confirmed inventory creation', async () => {
+    await setup(); const previous = count(); await createInventory();
+    expect(await screen.findByText('Inventory saved.')).toBeVisible();
+    await waitFor(() => expect(count()).toBe(previous + 1));
+  });
+  it.each(['checkout', 'return', 'inventory'] as const)('does not refresh or claim success after uncertain %s', async action => {
+    await setup(); failure = 0; const previous = count();
+    if (action === 'checkout') await checkout(); else if (action === 'return') await returnLoan(); else await createInventory();
+    expect(await screen.findByText(/uncertain/i)).toBeVisible();
+    expect(count()).toBe(previous);
+    expect(screen.queryByText('Checkout successful')).not.toBeInTheDocument();
+    expect(screen.queryByText('Return successful')).not.toBeInTheDocument();
+    expect(screen.queryByText('Inventory saved.')).not.toBeInTheDocument();
+  });
+  it.each(['checkout', 'return', 'inventory'] as const)('does not refresh or claim success after rejected %s', async action => {
+    await setup(); failure = 409; const previous = count();
+    if (action === 'checkout') await checkout(); else if (action === 'return') await returnLoan(); else await createInventory();
+    expect(await screen.findByText(/Mutation failed/)).toBeVisible();
+    expect(count()).toBe(previous);
+    expect(screen.queryByText('Checkout successful')).not.toBeInTheDocument();
+    expect(screen.queryByText('Return successful')).not.toBeInTheDocument();
+    expect(screen.queryByText('Inventory saved.')).not.toBeInTheDocument();
+  });
+  it.each(['checkout', 'return'] as const)('treats an unreadable 200 response as uncertain for %s', async action => {
+    await setup(); failure = 200; const previous = count();
+    if (action === 'checkout') await checkout(); else await returnLoan();
+    expect(await screen.findByText(/result is uncertain/i)).toBeVisible();
+    expect(count()).toBe(previous);
+  });
+});
