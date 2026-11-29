@@ -14,10 +14,12 @@ let available: boolean;
 let failure: number | null;
 let hold: ((value: { items: typeof asset[] }) => void) | undefined;
 let holdNext: boolean;
+let detail: ((value: typeof asset) => void) | undefined;
 beforeEach(() => {
-  available = true; failure = null; hold = undefined; holdNext = false; mocks.request.mockReset();
+  available = true; failure = null; hold = undefined; detail = undefined; holdNext = false; mocks.request.mockReset();
   mocks.request.mockImplementation(async (path: string, options?: { body?: object }) => {
     if (path === '/assets' && options?.body) { if (failure !== null) throw new ApiError(failure, 'Mutation failed'); return asset; }
+    if (path === '/assets/asset') return new Promise(resolve => { detail = resolve; });
     if (path === '/assets' || path === filtered) {
       if (holdNext && path === filtered) { holdNext = false; return new Promise(resolve => { hold = resolve; }); }
       return { items: available ? [asset] : [] };
@@ -77,6 +79,15 @@ describe('F08-04 mounted catalog refresh', () => {
     expect(await screen.findByText('Return successful')).toBeVisible();
     await waitFor(() => expect(count()).toBe(previous + 1));
     expect(within(catalog).getByRole('textbox', { name: 'Category' })).toHaveValue('Media');
+  });
+  it('does not restore a stale detail after checkout removes it from filtered results', async () => {
+    const catalog = await setup();
+    fireEvent.click(within(catalog).getByRole('button', { name: 'View Details' }));
+    await waitFor(() => expect(detail).toBeDefined());
+    await checkout();
+    expect(await within(catalog).findByText('No equipment matches your filters.')).toBeVisible();
+    await act(async () => detail?.(asset));
+    expect(within(catalog).queryByRole('region', { name: 'Equipment details' })).not.toBeInTheDocument();
   });
   it('refreshes the same filtered catalog after confirmed inventory creation', async () => {
     await setup(); const previous = count(); await createInventory();

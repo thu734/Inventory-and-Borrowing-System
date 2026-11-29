@@ -92,7 +92,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
       // A detail read started before a committed-return refresh must not restore stale availability.
       const latest = catalogSnapshot.current;
       setSelected(latest.version !== snapshotVersion
-        ? latest.items.find(item => item.id === asset.id) ?? asset : asset);
+        ? latest.items.find(item => item.id === asset.id) ?? null : asset);
     } catch (err) {
       if (generation !== detailGeneration.current) return;
       setDetailError(
