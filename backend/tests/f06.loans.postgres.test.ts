@@ -133,3 +133,62 @@ describe('TEST-F06-08 active loan read-access matrix', () => {
     }
   });
 });
+
+describe('F09-01 Borrower completed Loan history', () => {
+  it('moves an actual returned Loan from the owner active list to owner history without disclosing it to another Borrower', async () => {
+    const a = await login('a'), b = await login('b'), custodian = await login('custodian');
+    const csrf = (await custodian.get('/api/v1/auth/me')).body.data.csrfToken;
+    const before = await a.get('/api/v1/me/loans');
+    expect(before.body.data.items.map((x: { id: string }) => x.id)).toContain(loans.own);
+    const result = await custodian.post(`/api/v1/custodian/loans/${loans.own}/return`).set('Origin', origin).set('X-CSRF-Token', csrf).send({});
+    expect(result.status).toBe(200);
+    const active = await a.get('/api/v1/me/loans');
+    expect(active.status).toBe(200);
+    expect(active.body.data.items.map((x: { id: string }) => x.id)).not.toContain(loans.own);
+    expect(active.body.data.items.map((x: { id: string }) => x.id)).toContain(loans.future);
+    const saved = await db.loan.findUniqueOrThrow({ where: { id: loans.own! }, include: { asset: { include: { equipmentModel: true } } } });
+    const history = await a.get('/api/v1/me/loan-history');
+    expect(history.status).toBe(200);
+    expect(history.body.data.items).toContainEqual({ id: saved.id, borrowRequestId: saved.borrowRequestId,
+      asset: { id: saved.asset.id, assetCode: saved.asset.assetCode, modelName: saved.asset.equipmentModel.name, category: saved.asset.equipmentModel.category },
+      checkedOutAt: saved.checkedOutAt.toISOString(), dueAt: saved.dueAt!.toISOString(), returnedAt: saved.returnedAt!.toISOString(), returnedLate: true,
+      checkedOutBy: { id: ids.custodian, displayName: 'custodian' }, returnedBy: { id: ids.custodian, displayName: 'custodian' } });
+    expect(history.body.data.items.map((x: { id: string }) => x.id)).not.toContain(loans.future);
+    expect(history.body.data.items.map((x: { id: string }) => x.id)).not.toContain(loans.foreignReturned);
+    const foreign = await b.get('/api/v1/me/loan-history');
+    expect(foreign.status).toBe(200);
+    expect(foreign.body.data.items.map((x: { id: string }) => x.id)).toEqual([loans.foreignReturned]);
+    expect(JSON.stringify(foreign.body)).not.toContain(saved.id);
+    expect(Object.keys(foreign.body.data)).toEqual(['items']);
+  });
+  it('enforces authenticated active Borrower role and rejects query parameters', async () => {
+    const a = await login('a'), custodian = await login('custodian');
+    await db.user.update({ where: { id: ids.inactive! }, data: { isActive: true } });
+    const inactive = await login('inactive');
+    await db.user.update({ where: { id: ids.inactive! }, data: { isActive: false } });
+    for (const response of [await request(app).get('/api/v1/me/loan-history'), await inactive.get('/api/v1/me/loan-history')]) {
+      expect(response.status).toBe(401); expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    }
+    expect((await custodian.get('/api/v1/me/loan-history')).status).toBe(403);
+    const invalid = await a.get('/api/v1/me/loan-history?owner=other');
+    expect(invalid.status).toBe(400); expect(invalid.body.error.code).toBe('INVALID_INPUT');
+  });
+  it('orders by return time and id descending and uses the strict late boundary', async () => {
+    const time = new Date('2021-01-08T00:00:00Z');
+    const added: string[] = [];
+    for (const offset of [0, 1]) {
+      const asset = await db.asset.create({ data: { assetCode: `F09-${randomUUID()}`, equipmentModelId: modelId } }); assetIds.push(asset.id);
+      const req = await db.borrowRequest.create({ data: { borrowerId: ids.a!, assetId: asset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+      const row = await db.loan.create({ data: { borrowRequestId: req.id, borrowerId: ids.a!, assetId: asset.id, checkedOutById: ids.custodian!, checkedOutAt,
+        dueAt: new Date(time.getTime() - offset), returnedAt: time, returnedById: ids.custodian! } }); added.push(row.id);
+    }
+    const history = await (await login('a')).get('/api/v1/me/loan-history');
+    expect(history.status).toBe(200);
+    const items = history.body.data.items as { id: string; returnedAt: string; returnedLate: boolean }[];
+    const selected = items.filter(x => added.includes(x.id));
+    expect(selected.map(x => x.id)).toEqual([...added].sort().reverse());
+    expect(selected.find(x => x.id === added[0])?.returnedLate).toBe(false);
+    expect(selected.find(x => x.id === added[1])?.returnedLate).toBe(true);
+    expect(items.map(x => x.returnedAt)).toEqual([...items.map(x => x.returnedAt)].sort().reverse());
+  });
+});
