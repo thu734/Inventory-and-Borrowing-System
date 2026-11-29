@@ -160,6 +160,24 @@ describe('F09-01 Borrower completed Loan history', () => {
     expect(foreign.body.data.items.map((x: { id: string }) => x.id)).toEqual([loans.foreignReturned]);
     expect(JSON.stringify(foreign.body)).not.toContain(saved.id);
     expect(Object.keys(foreign.body.data)).toEqual(['items']);
+    const department = await custodian.get('/api/v1/custodian/loan-history');
+    expect(department.status).toBe(200);
+    const matching = department.body.data.items.filter((x: { id: string }) => x.id === saved.id);
+    expect(matching).toHaveLength(1);
+    expect(matching[0]).toMatchObject({ id: saved.id, borrowRequestId: saved.borrowRequestId,
+      borrower: { id: ids.a, displayName: 'a' }, returnedAt: saved.returnedAt!.toISOString(),
+      returnedBy: { id: ids.custodian, displayName: 'custodian' } });
+    expect(history.body.data.items.filter((x: { id: string }) => x.id === saved.id)).toHaveLength(1);
+    const repeat = await custodian.post(`/api/v1/custodian/loans/${saved.id}/return`).set('Origin', origin).set('X-CSRF-Token', csrf).send({});
+    expect(repeat.status).toBe(409); expect(repeat.body.error.code).toBe('LOAN_ALREADY_RETURNED');
+    const freshClient = new PrismaClient();
+    try {
+      const persisted = await freshClient.loan.findUniqueOrThrow({ where: { id: saved.id } });
+      expect(persisted).toMatchObject({ id: saved.id, borrowRequestId: saved.borrowRequestId, assetId: saved.assetId,
+        borrowerId: ids.a, checkedOutById: ids.custodian, checkedOutAt: saved.checkedOutAt, dueAt: saved.dueAt,
+        returnedAt: saved.returnedAt, returnedById: ids.custodian });
+      expect(await freshClient.loan.count({ where: { borrowRequestId: saved.borrowRequestId } })).toBe(1);
+    } finally { await freshClient.$disconnect(); }
   });
   it('enforces authenticated active Borrower role and rejects query parameters', async () => {
     const a = await login('a'), custodian = await login('custodian');
