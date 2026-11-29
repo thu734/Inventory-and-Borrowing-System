@@ -2,11 +2,11 @@ export class ApiError extends Error {
   readonly status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
-export async function request<T>(path: string, options: { body?: object; csrf?: string } = {}): Promise<T> {
+export async function request<T>(path: string, options: { body?: object; csrf?: string; method?: 'POST' | 'PATCH' } = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
-      credentials: 'same-origin', method: options.body === undefined ? 'GET' : 'POST',
+      credentials: 'same-origin', method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
       headers: options.body === undefined ? {} : {
         'Content-Type': 'application/json', ...(options.csrf ? { 'X-CSRF-Token': options.csrf } : {}),
       },

@@ -11,6 +11,9 @@ import { mountCatalogRoutes } from './modules/catalog/catalog.routes.ts';
 import { PrismaCustodianStore } from './modules/custodian/custodian.store.ts';
 import { mountCustodianRoutes } from './modules/custodian/custodian.routes.ts';
 
+import { mountInventoryRoutes } from './modules/inventory/inventory.routes.ts';
+import { PrismaInventoryStore } from './modules/inventory/inventory.store.ts';
+
 async function main() {
   const env = readEnv();
   // Member 2 owns schema.prisma and prisma generate. A variable import keeps
@@ -26,6 +29,7 @@ async function main() {
   mountBorrowingRoutes(auth, new PrismaBorrowingStore(prisma as GeneratedPrismaClient));
   mountCatalogRoutes(auth, new PrismaCatalogStore(prisma as GeneratedPrismaClient));
   mountCustodianRoutes(auth, new PrismaCustodianStore(prisma as GeneratedPrismaClient));
+  mountInventoryRoutes(auth, new PrismaInventoryStore(prisma as GeneratedPrismaClient));
   mountFrontend(auth.app, fileURLToPath(new URL('../../frontend/dist/', import.meta.url)));
   const server = finishApp(auth.app).listen(env.PORT, () => console.info(`BorrowBase listening on port ${env.PORT}`));
   const stop = createShutdown(server, () => db.$disconnect());
