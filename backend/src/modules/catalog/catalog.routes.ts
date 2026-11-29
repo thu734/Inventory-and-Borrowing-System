@@ -28,12 +28,16 @@ export function mountCatalogRoutes(
     next();
   };
 
-  auth.app.get(base, ...guards, noQuery, async (_req, res, next) => {
+  auth.app.get(base, ...guards, async (req, res, next) => {
     try {
-      const assets = await store.list();
+      try { decodeURIComponent(req.originalUrl.split('?')[1] ?? ''); }
+      catch { throw new ApiError(400, 'INVALID_INPUT', 'Invalid query encoding.'); }
+      const query = z.strictObject({ q: z.string().trim().max(120).optional() }).safeParse(req.query);
+      if (!query.success) throw new ApiError(400, 'INVALID_INPUT', 'Provide a valid search query.');
+      const assets = await store.list(query.data.q || undefined);
 
       const sortedAssets = [...assets].sort((a, b) =>
-        a.assetCode.localeCompare(b.assetCode)
+        a.assetCode.localeCompare(b.assetCode) || a.id.localeCompare(b.id)
       );
 
       res.status(200).json({

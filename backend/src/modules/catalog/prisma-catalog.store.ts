@@ -36,8 +36,12 @@ export class PrismaCatalogStore implements CatalogStore {
     };
   }
 
-  async list(): Promise<AssetDTO[]> {
+  async list(q?: string): Promise<AssetDTO[]> {
     const assets = await this.db.asset.findMany({
+      ...(q ? { where: { OR: [
+        { assetCode: { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const } },
+        { equipmentModel: { name: { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const } } }
+      ] } } : {}),
       select: {
         id: true,
         assetCode: true,
@@ -57,9 +61,7 @@ export class PrismaCatalogStore implements CatalogStore {
           }
         }
       },
-      orderBy: {
-        assetCode: 'asc'
-      }
+      orderBy: [{ assetCode: 'asc' }, { id: 'asc' }]
     });
 
     return assets.map(asset => this.toDTO(asset));

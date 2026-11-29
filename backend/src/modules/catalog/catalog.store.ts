@@ -9,7 +9,7 @@ export interface AssetDTO {
 }
 
 export interface CatalogStore {
-  list(): Promise<AssetDTO[]>;
+  list(q?: string): Promise<AssetDTO[]>;
   detail(id: string): Promise<AssetDTO | null>
   ;}
 
