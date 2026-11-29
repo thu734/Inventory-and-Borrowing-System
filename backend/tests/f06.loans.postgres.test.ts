@@ -191,4 +191,16 @@ describe('F09-01 Borrower completed Loan history', () => {
     expect(selected.find(x => x.id === added[1])?.returnedLate).toBe(true);
     expect(items.map(x => x.returnedAt)).toEqual([...items.map(x => x.returnedAt)].sort().reverse());
   });
+  it('returns a sanitized error for incomplete legacy return data', async () => {
+    await db.loan.update({ where: { id: loans.ownReturned! }, data: { returnedById: null } });
+    try {
+      const response = await (await login('a')).get('/api/v1/me/loan-history');
+      expect(response.status).toBe(500);
+      expect(response.body.error.code).toBe('INTERNAL_ERROR');
+      expect(response.body.data).toBeUndefined();
+      expect(JSON.stringify(response.body)).not.toContain('incomplete');
+    } finally {
+      await db.loan.update({ where: { id: loans.ownReturned! }, data: { returnedById: ids.custodian! } });
+    }
+  });
 });

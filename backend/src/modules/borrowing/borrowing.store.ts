@@ -5,6 +5,10 @@ import { deriveLoanStatus } from '../custodian/custodian.rules.ts';
 export interface AssetDTO { id: string; assetCode: string; modelName: string; category: string }
 export interface RequestDTO { id: string; status: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt: string; cancelledAt: string | null; asset: AssetDTO }
 export interface ActiveLoanDTO { id: string; borrowRequestId: string; checkedOutAt: string; dueAt: string; overdue: boolean; asset: AssetDTO }
+export interface CompletedLoanDTO {
+  id: string; borrowRequestId: string; asset: AssetDTO; checkedOutAt: string; dueAt: string; returnedAt: string;
+  returnedLate: boolean; checkedOutBy: { id: string; displayName: string }; returnedBy: { id: string; displayName: string };
+}
 export interface BorrowingStore {
   create(borrowerId: string, assetId: string): Promise<RequestDTO>;
   cancel(borrowerId: string, id: string): Promise<RequestDTO>;
@@ -12,6 +16,7 @@ export interface BorrowingStore {
   request(borrowerId: string, id: string): Promise<RequestDTO | null>;
   loans(borrowerId: string): Promise<ActiveLoanDTO[]>;
   loan(borrowerId: string, id: string): Promise<ActiveLoanDTO | null>;
+  history(borrowerId: string): Promise<CompletedLoanDTO[]>;
 }
 const assetSelect = { id: true, assetCode: true, equipmentModel: { select: { name: true, category: true } } } as const;
 const requestSelect = { id: true, status: true, createdAt: true, cancelledAt: true, asset: { select: assetSelect } } as const;
@@ -83,5 +88,20 @@ export class PrismaBorrowingStore implements BorrowingStore {
   async loan(borrowerId: string, id: string) {
     const row = await this.db.loan.findFirst({ where: { id, borrowerId, returnedAt: null }, select: loanSelect });
     return row ? loanDTO(row, new Date()) : null;
+  }
+  async history(borrowerId: string): Promise<CompletedLoanDTO[]> {
+    const rows = await this.db.loan.findMany({
+      where: { borrowerId, returnedAt: { not: null } },
+      select: { ...loanSelect, returnedAt: true,
+        checkedOutBy: { select: { id: true, displayName: true } },
+        returnedBy: { select: { id: true, displayName: true } } },
+      orderBy: [{ returnedAt: 'desc' }, { id: 'desc' }]
+    });
+    return rows.map(row => {
+      if (!row.dueAt || !row.returnedAt || !row.returnedBy) throw new Error('Completed Loan data is incomplete.');
+      return { id: row.id, borrowRequestId: row.borrowRequestId, asset: assetDTO(row.asset),
+        checkedOutAt: row.checkedOutAt.toISOString(), dueAt: row.dueAt.toISOString(), returnedAt: row.returnedAt.toISOString(),
+        returnedLate: row.returnedAt.getTime() > row.dueAt.getTime(), checkedOutBy: row.checkedOutBy, returnedBy: row.returnedBy };
+    });
   }
 }
