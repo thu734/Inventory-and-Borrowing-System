@@ -139,6 +139,18 @@ afterAll(async () => {
 });
 
 describe('F-02 real PostgreSQL integration', () => {
+  it('F08-01 searches stored codes and model names case-insensitively', async () => {
+    const asset = await createAsset('MiXeD-Code');
+    const agent = await login('BORROWER');
+    for (const q of ['  mIxEd-cOd  ', `mOdEl ${suffix}`]) {
+      const response = await agent.get('/api/v1/assets').query({ q });
+      expect(response.status).toBe(200);
+      expect(response.body.data.items.some((item: { id: string }) => item.id === asset.id)).toBe(true);
+    }
+    const missing = await agent.get('/api/v1/assets').query({ q: `absent-${suffix}` });
+    expect(missing.status).toBe(200);
+    expect(missing.body.data.items).toEqual([]);
+  });
   it('PG-01 lists assets sorted by assetCode', async () => {
     const second = await createAsset('B');
     const first = await createAsset('A');
