@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../lib/api-client';
 import { openBorrowRequest } from '../borrowing/BorrowerWorkspace';
 import './catalog.css';
@@ -25,6 +25,12 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [availability, setAvailability] = useState('');
+  const [path, setPath] = useState('/assets');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const detailGeneration = useRef(0);
 
   const [selected, setSelected] = useState<Asset | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -36,12 +42,12 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     setLoading(true);
     setError('');
 
-    request<AssetListResponse>('/assets')
+    request<AssetListResponse>(path)
       .then(data => {
         if (!cancelled) {
           catalogSnapshot.current = { version: catalogSnapshot.current.version + 1, items: data.items };
           setAssets(data.items);
-          setSelected(current => data.items.find(item => item.id === current?.id) ?? current);
+          setSelected(current => data.items.find(item => item.id === current?.id) ?? null);
         }
       })
       .catch((err: unknown) => {
@@ -60,7 +66,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     return () => {
       cancelled = true;
     };
-  }, [refresh, refreshVersion]);
+  }, [path, refresh, refreshVersion]);
 
   async function viewDetails(assetId: string) {
     if (detailLoading) return;
@@ -76,16 +82,19 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     setDetailLoading(true);
 
     const snapshotVersion = catalogSnapshot.current.version;
+    const generation = detailGeneration.current;
     try {
       const asset = await request<Asset>(
         `/assets/${encodeURIComponent(assetId)}`
       );
+      if (generation !== detailGeneration.current) return;
 
       // A detail read started before a committed-return refresh must not restore stale availability.
       const latest = catalogSnapshot.current;
       setSelected(latest.version !== snapshotVersion
         ? latest.items.find(item => item.id === asset.id) ?? asset : asset);
     } catch (err) {
+      if (generation !== detailGeneration.current) return;
       setDetailError(
         err instanceof Error
           ? err.message
@@ -102,6 +111,24 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     setRefresh(value => value + 1);
   }
 
+  function apply(nextPath: string) {
+    detailGeneration.current++;
+    setSelected(null);
+    setDetailError('');
+    setPath(nextPath);
+    setRefresh(value => value + 1);
+  }
+
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.trim());
+    if (category) params.set('category', category);
+    if (availability) params.set('available', availability);
+    const encoded = params.toString();
+    apply(encoded ? `/assets?${encoded}` : '/assets');
+  }
+
   return (
     <section className="equipment-catalog" aria-labelledby="catalog-title">
       <h2 id="catalog-title">Equipment Catalog</h2>
@@ -109,6 +136,21 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
       <p className="muted">
         Browse department equipment and check its availability.
       </p>
+
+      <form className="catalog-filters" onSubmit={submitFilters} role="search">
+        <div><label htmlFor="catalog-query">Search equipment</label>
+          <input id="catalog-query" ref={searchInput} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} /></div>
+        <div><label htmlFor="catalog-category">Category</label>
+          <input id="catalog-category" maxLength={80} value={category} onChange={event => setCategory(event.target.value)} /></div>
+        <div><label htmlFor="catalog-availability">Availability</label>
+          <select id="catalog-availability" value={availability} onChange={event => setAvailability(event.target.value)}>
+            <option value="">All</option><option value="true">Available only</option><option value="false">Unavailable only</option>
+          </select></div>
+        <button type="submit" className="primary-button">Search</button>
+        <button type="button" className="secondary-button" onClick={() => {
+          setQuery(''); setCategory(''); setAvailability(''); apply('/assets'); searchInput.current?.focus();
+        }}>Clear filters</button>
+      </form>
 
       <button
         type="button"
@@ -124,11 +166,12 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
       )}
 
       {error && (
-        <p role="alert" className="error">{error}</p>
+        <div><p role="alert" className="error">{error}</p>
+          <button type="button" onClick={reload}>Retry catalog</button></div>
       )}
 
       {!loading && !error && assets.length === 0 && (
-        <p>No equipment is currently listed.</p>
+        <p>{path === '/assets' ? 'No equipment is currently listed.' : 'No equipment matches your filters.'}</p>
       )}
 
       {!loading && !error && assets.length > 0 && (
