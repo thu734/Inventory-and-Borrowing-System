@@ -7,7 +7,7 @@ interface HistoryItem {
   id: string; borrowRequestId: string;
   asset: { id: string; assetCode: string; modelName: string; category: string };
   checkedOutAt: string; dueAt: string; returnedAt: string; returnedLate: boolean;
-  checkedOutBy: { id: string; displayName: string }; returnedBy: { id: string; displayName: string };
+  checkedOutBy: { id: string; displayName: string }; returnedBy: { id: string; displayName: string } | null;
   borrower?: { id: string; displayName: string };
 }
 
@@ -48,7 +48,7 @@ export function CompletedHistory({ role, refreshVersion = 0 }: { role: 'BORROWER
           <td><time dateTime={item.checkedOutAt}>{formatBangkok(item.checkedOutAt)}</time></td>
           <td><time dateTime={item.dueAt}>{formatBangkok(item.dueAt)}</time></td>
           <td><time dateTime={item.returnedAt}>{formatBangkok(item.returnedAt)}</time></td>
-          <td>{item.returnedLate ? 'Late' : 'On time'}</td><td>{item.checkedOutBy.displayName} ({item.checkedOutBy.id})</td><td>{item.returnedBy.displayName} ({item.returnedBy.id})</td>
+          <td>{item.returnedLate ? 'Late' : 'On time'}</td><td>{item.checkedOutBy.displayName} ({item.checkedOutBy.id})</td><td>{item.returnedBy ? `${item.returnedBy.displayName} (${item.returnedBy.id})` : 'Return Custodian not recorded'}</td>
         </tr>)}</tbody>
       </table></div>)}
   </section>;
