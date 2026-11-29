@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp, finishApp } from '../src/app.ts';
 import { hashPassword } from '../src/modules/auth/credentials.ts';
@@ -26,10 +26,23 @@ beforeAll(async () => {
 });
 
 describe('F08-02 query validation', () => {
-  it.each(['available=TRUE', 'available=FALSE', 'available=yes', 'available=', 'category=' + 'x'.repeat(81), 'category=A&category=B', 'available=true&available=false', 'q=a&q=b', 'unknown=x', 'category=%ZZ', 'q=%E0%A4%A'])('rejects %s safely', async query => {
+  it.each(['available=TRUE', 'available=FALSE', 'available=yes', 'available=', 'category=' + 'x'.repeat(81), 'category=A&category=B', 'available=true&available=false', 'q=a&q=b', 'unknown=x', 'category=%ZZ', 'q=%E0%A4%A', 'q=cam%ZZ', 'q=cam?%ZZ', 'q=cam?%E0%A4%A'])('rejects %s safely', async query => {
     const response = await agent.get(`/api/v1/assets?${query}`);
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('INVALID_INPUT');
+  });
+  it.each([
+    ['q=cam%3F', 'cam?'],
+    ['q=cam%25', 'cam%'],
+    ['q=cam%3F%25ZZ', 'cam?%ZZ']
+  ])('TEST-F08-05 accepts valid encoded punctuation %s without decoding twice', async (query, expected) => {
+    const list = vi.spyOn(catalog, 'list');
+    try {
+      const response = await agent.get(`/api/v1/assets?${query}`);
+      expect(response.status).toBe(200);
+      expect(response.body.data.items).toEqual([]);
+      expect(list).toHaveBeenLastCalledWith(expected, undefined, undefined);
+    } finally { list.mockRestore(); }
   });
   it('keeps anonymous callers out of filtered results', async () => {
     expect((await request(app).get('/api/v1/assets?category=A&available=true')).status).toBe(401);

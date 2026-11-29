@@ -30,7 +30,8 @@ export function mountCatalogRoutes(
 
   auth.app.get(base, ...guards, async (req, res, next) => {
     try {
-      try { decodeURIComponent(req.originalUrl.split('?')[1] ?? ''); }
+      const queryStart = req.originalUrl.indexOf('?');
+      try { decodeURIComponent(queryStart === -1 ? '' : req.originalUrl.slice(queryStart + 1)); }
       catch { throw new ApiError(400, 'INVALID_INPUT', 'Invalid query encoding.'); }
       const query = z.strictObject({
         q: z.string().trim().max(120).optional(),
