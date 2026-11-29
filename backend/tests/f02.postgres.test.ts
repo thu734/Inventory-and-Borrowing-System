@@ -166,6 +166,9 @@ describe('F-02 real PostgreSQL integration', () => {
     expect((await query({ ...base, category: 'other', available: 'true' }))).toEqual([]);
     const unfiltered = await query({});
     expect(unfiltered.some(x => x.id === free.id)).toBe(true);
+    expect((await query({ category: 'F02 Testing' })).some(x => x.id === free.id)).toBe(true);
+    expect((await query({ available: 'true' })).some(x => x.id === free.id)).toBe(true);
+    expect((await query({ available: 'false' })).some(x => x.id === loaned.id)).toBe(true);
     const borrower = await login('BORROWER');
     expect((await borrower.get('/api/v1/assets').query({ category: 'F02 Testing', available: 'true' })).status).toBe(200);
   });

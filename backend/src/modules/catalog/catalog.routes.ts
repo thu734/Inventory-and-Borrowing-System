@@ -32,9 +32,14 @@ export function mountCatalogRoutes(
     try {
       try { decodeURIComponent(req.originalUrl.split('?')[1] ?? ''); }
       catch { throw new ApiError(400, 'INVALID_INPUT', 'Invalid query encoding.'); }
-      const query = z.strictObject({ q: z.string().trim().max(120).optional() }).safeParse(req.query);
+      const query = z.strictObject({
+        q: z.string().trim().max(120).optional(),
+        category: z.string().max(80).optional(),
+        available: z.enum(['true', 'false']).optional()
+      }).safeParse(req.query);
       if (!query.success) throw new ApiError(400, 'INVALID_INPUT', 'Provide a valid search query.');
-      const assets = await store.list(query.data.q || undefined);
+      const assets = await store.list(query.data.q || undefined, query.data.category,
+        query.data.available === undefined ? undefined : query.data.available === 'true');
 
       const sortedAssets = [...assets].sort((a, b) =>
         a.assetCode.localeCompare(b.assetCode) || a.id.localeCompare(b.id)
