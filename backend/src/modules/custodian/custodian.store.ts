@@ -229,7 +229,7 @@ export class PrismaCustodianStore implements CustodianStore {
       orderBy: [{ returnedAt: 'desc' }, { id: 'desc' }]
     });
     return rows.map(row => {
-      if (!row.dueAt || !row.returnedAt || !row.returnedBy) throw new Error('Completed Loan data is incomplete.');
+      if (!row.dueAt || !row.returnedAt) throw new Error('Completed Loan data is incomplete.');
       return { id: row.id, borrowRequestId: row.borrowRequestId,
         asset: { id: row.asset.id, assetCode: row.asset.assetCode, modelName: row.asset.equipmentModel.name, category: row.asset.equipmentModel.category },
         borrower: row.borrower, checkedOutBy: row.checkedOutBy, returnedBy: row.returnedBy,

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BorrowerWorkspace } from './borrowing/BorrowerWorkspace';
 import { CustodianWorkspace } from './custodian/CustodianWorkspace';
+import { CompletedHistory } from './loans/CompletedHistory';
 import { ApiError } from '../lib/api-client';
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), retry: vi.fn() }));
@@ -29,6 +30,24 @@ beforeEach(() => {
 afterEach(() => { window.location.hash = ''; });
 
 describe('F09 checkpoint history UI', () => {
+  it.each(['BORROWER', 'CUSTODIAN'] as const)('renders mixed historical/current history safely for %s', async role => {
+    const historical = { ...history, id: 'historical', returnedBy: null };
+    const items = [historical, history].map(item => role === 'CUSTODIAN' ? { ...item, borrower: loan.borrower } : item);
+    mocks.request.mockResolvedValue({ items });
+    render(<CompletedHistory role={role} />);
+    const table = await screen.findByRole('table', { name: 'Completed History' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent('Return Custodian not recorded');
+    expect(rows[1]).toHaveTextContent('Checkout Custodian (c)');
+    expect(rows[1]).toHaveTextContent('02/12/2026, 10:00');
+    expect(rows[1]).toHaveTextContent('Late');
+    expect(rows[2]).toHaveTextContent('Return Custodian (c)');
+    expect(rows[2]).not.toHaveTextContent('Return Custodian not recorded');
+    if (role === 'CUSTODIAN') expect(rows[1]).toHaveTextContent('Owner Name');
+    else expect(table).not.toHaveTextContent('Owner Name');
+    expect(mocks.request).toHaveBeenCalledWith(role === 'BORROWER' ? '/me/loan-history' : '/custodian/loan-history');
+  });
   it('shows owner history separately from active loans, with Bangkok times and no borrower identity', async () => {
     returned = true;
     render(<BorrowerWorkspace />);

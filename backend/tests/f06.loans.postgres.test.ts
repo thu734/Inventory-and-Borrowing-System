@@ -209,16 +209,32 @@ describe('F09-01 Borrower completed Loan history', () => {
     expect(selected.find(x => x.id === added[1])?.returnedLate).toBe(true);
     expect(items.map(x => x.returnedAt)).toEqual([...items.map(x => x.returnedAt)].sort().reverse());
   });
-  it('returns a sanitized error for incomplete legacy return data', async () => {
-    await db.loan.update({ where: { id: loans.ownReturned! }, data: { returnedById: null } });
+  it('includes historical and current returns in owner history without exposing foreign Loans', async () => {
+    const before = await db.loan.findUniqueOrThrow({ where: { id: loans.ownReturned! } });
+    await db.loan.update({ where: { id: before.id }, data: { returnedById: null } });
     try {
-      const response = await (await login('a')).get('/api/v1/me/loan-history');
-      expect(response.status).toBe(500);
-      expect(response.body.error.code).toBe('INTERNAL_ERROR');
-      expect(response.body.data).toBeUndefined();
-      expect(JSON.stringify(response.body)).not.toContain('incomplete');
+      const a = await login('a'), b = await login('b');
+      const response = await a.get('/api/v1/me/loan-history');
+      expect(response.status).toBe(200);
+      expect(response.body.data.items).toContainEqual(expect.objectContaining({
+        id: before.id, returnedBy: null, returnedAt: before.returnedAt!.toISOString(),
+        dueAt: before.dueAt!.toISOString(), returnedLate: true,
+        checkedOutBy: { id: ids.custodian, displayName: 'custodian' }
+      }));
+      expect(response.body.data.items).toContainEqual(expect.objectContaining({
+        id: loans.own, returnedBy: { id: ids.custodian, displayName: 'custodian' }
+      }));
+      expect(response.body.data.items.map((item: { id: string }) => item.id)).not.toContain(loans.foreignReturned);
+      expect(response.body.data.items.map((item: { id: string }) => item.id)).not.toContain(loans.future);
+      const foreign = await b.get('/api/v1/me/loan-history');
+      expect(foreign.status).toBe(200);
+      expect(foreign.body.data.items.map((item: { id: string }) => item.id)).not.toContain(before.id);
+      const active = await a.get('/api/v1/me/loans');
+      expect(active.status).toBe(200);
+      expect(active.body.data.items.map((item: { id: string }) => item.id)).not.toContain(before.id);
+      expect(await db.loan.findUniqueOrThrow({ where: { id: before.id } })).toEqual({ ...before, returnedById: null });
     } finally {
-      await db.loan.update({ where: { id: loans.ownReturned! }, data: { returnedById: ids.custodian! } });
+      await db.loan.update({ where: { id: before.id }, data: { returnedById: before.returnedById } });
     }
   });
 });
@@ -275,12 +291,29 @@ describe('F09-02 Custodian completed Loan history', () => {
     expect(selected.find(x => x.id === added[1])?.returnedLate).toBe(true);
     expect(items.map(x => x.returnedAt)).toEqual([...items.map(x => x.returnedAt)].sort().reverse());
   });
-  it('returns a sanitized error for an incomplete legacy return', async () => {
-    await db.loan.update({ where: { id: loans.foreignReturned! }, data: { returnedById: null } });
+  it('includes historical and current returns in the authorized department collection', async () => {
+    const before = await db.loan.findUniqueOrThrow({ where: { id: loans.foreignReturned! } });
+    await db.loan.update({ where: { id: before.id }, data: { returnedById: null } });
     try {
       const response = await (await login('custodian')).get('/api/v1/custodian/loan-history');
-      expect(response.status).toBe(500); expect(response.body.error.code).toBe('INTERNAL_ERROR');
-      expect(response.body.data).toBeUndefined(); expect(JSON.stringify(response.body)).not.toContain('incomplete');
-    } finally { await db.loan.update({ where: { id: loans.foreignReturned! }, data: { returnedById: ids.custodian! } }); }
+      expect(response.status).toBe(200);
+      expect(response.body.data.items).toContainEqual(expect.objectContaining({
+        id: before.id, returnedBy: null, borrower: { id: ids.b, displayName: 'b' },
+        returnedAt: before.returnedAt!.toISOString(), dueAt: before.dueAt!.toISOString(), returnedLate: true
+      }));
+      expect(response.body.data.items).toContainEqual(expect.objectContaining({
+        id: loans.ownReturned, returnedBy: { id: ids.custodian, displayName: 'custodian' },
+        borrower: { id: ids.a, displayName: 'a' }
+      }));
+      expect(response.body.data.items.map((item: { id: string }) => item.id)).not.toContain(loans.foreign);
+      const denied = await (await login('a')).get('/api/v1/custodian/loan-history');
+      expect(denied.status).toBe(403); expect(denied.body.data).toBeUndefined();
+      const active = await (await login('custodian')).get('/api/v1/custodian/loans');
+      expect(active.status).toBe(200);
+      expect(active.body.data.items.map((item: { id: string }) => item.id)).not.toContain(before.id);
+      expect(await db.loan.findUniqueOrThrow({ where: { id: before.id } })).toEqual({ ...before, returnedById: null });
+    } finally {
+      await db.loan.update({ where: { id: before.id }, data: { returnedById: before.returnedById } });
+    }
   });
 });

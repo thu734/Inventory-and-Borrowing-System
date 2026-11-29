@@ -7,7 +7,7 @@ export interface RequestDTO { id: string; status: 'PENDING' | 'FULFILLED' | 'CAN
 export interface ActiveLoanDTO { id: string; borrowRequestId: string; checkedOutAt: string; dueAt: string; overdue: boolean; asset: AssetDTO }
 export interface CompletedLoanDTO {
   id: string; borrowRequestId: string; asset: AssetDTO; checkedOutAt: string; dueAt: string; returnedAt: string;
-  returnedLate: boolean; checkedOutBy: { id: string; displayName: string }; returnedBy: { id: string; displayName: string };
+  returnedLate: boolean; checkedOutBy: { id: string; displayName: string }; returnedBy: { id: string; displayName: string } | null;
 }
 export interface BorrowingStore {
   create(borrowerId: string, assetId: string): Promise<RequestDTO>;
@@ -98,7 +98,7 @@ export class PrismaBorrowingStore implements BorrowingStore {
       orderBy: [{ returnedAt: 'desc' }, { id: 'desc' }]
     });
     return rows.map(row => {
-      if (!row.dueAt || !row.returnedAt || !row.returnedBy) throw new Error('Completed Loan data is incomplete.');
+      if (!row.dueAt || !row.returnedAt) throw new Error('Completed Loan data is incomplete.');
       return { id: row.id, borrowRequestId: row.borrowRequestId, asset: assetDTO(row.asset),
         checkedOutAt: row.checkedOutAt.toISOString(), dueAt: row.dueAt.toISOString(), returnedAt: row.returnedAt.toISOString(),
         returnedLate: row.returnedAt.getTime() > row.dueAt.getTime(), checkedOutBy: row.checkedOutBy, returnedBy: row.returnedBy };
