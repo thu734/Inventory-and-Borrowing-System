@@ -29,6 +29,10 @@ Sprint 1 includes SYS-01 and F-01 through F-04. SYS-01 provides PostgreSQL persi
 | **Sprint 2**<br> Checkpoint: **November 29, 2026** | Complete the operational loan lifecycle and maintainable catalog | **F-05** Equipment Return<br> **F-06** Due Dates and Overdue Behavior<br> **F-07** Inventory Administration<br> **F-08** Catalog Search and Filtering<br> SYS-01 schema/migration evolution<br> SYS-02 Lab 5 deployment and quality work | A Custodian can return an active Loan once, with availability recomputed from serviceability. Due-date and overdue behavior is enabled under Q-03 after the required Sprint 1 loan backfill. Custodians can maintain models/Assets without damaging historical references, and users can search/filter the catalog. |
 | **Sprint 3**<br> Checkpoint: **December 13, 2026** | Deliver accountable history, reporting and release hardening | **F-09** Borrowing History<br> **F-10** Inventory Reporting<br> SYS-01/SYS-02 regression, performance, usability, security and deployment hardening | Borrowers can view only their completed history, Custodians can view department history and reports, and inventory/loan/overdue summaries reconcile with persisted data. The complete system is regression-tested and prepared for the final delivery review. |
 
+## Current candidate audit — 29 November 2026
+
+Historical sections below preserve the earlier implementation-pending statements. Candidate `81f6245` implements F-05 through F-08 and a bounded F-09 history workflow. Local PostgreSQL, non-PostgreSQL and UI tests passed as recorded in the [acceptance matrix](../traceability.md#follow-up-execution-and-acceptance-matrix); some acceptance and regression evidence remains partial. F-10 remains planned. This does not claim Sprint completion, CI success, deployment, reviewer approval or acceptance.
+
 ## 3. Dependencies and key decisions
 
 - F-02 supplies the selected physical Asset identity and availability used by F-03. F-03 persists `PENDING` requests and own-record retrieval; it does not create Loans. F-04 consumes a `PENDING` request and atomically creates the Loan retrieved by F-03.

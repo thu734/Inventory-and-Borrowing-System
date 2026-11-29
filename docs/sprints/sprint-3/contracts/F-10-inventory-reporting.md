@@ -1,6 +1,6 @@
 # F-10 — Inventory Reporting
 
-Status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 confirmed reporting scope; the concrete interface and performance target below are new selections. Not implemented; tests not executed.**
+Status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 confirmed reporting scope; the concrete interface and performance target below are new selections. Not implemented; tests not executed. Current candidate audit on 29 November 2026 found no F-10 route, store/query, UI, test or performance harness.**
 
 ## Traceability and scope
 

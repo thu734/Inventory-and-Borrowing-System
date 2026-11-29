@@ -5,7 +5,9 @@
 - Revision date: 2026-11-24
 - Author: Thu Thu Wai - 3486
 - Reviewer: MoeD3482; approved baseline `b54f722` in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73), 26 November 2026 (Asia/Bangkok)
-Approval status: baseline contract/STS approved in PR #73; not implemented; tests not executed. Additional input, response and serialization details below are selected on 28 November 2026 for normal PR review, not attributed to PR #73.
+Historical approval status: baseline contract/STS approved in PR #73; at that time it was not implemented and tests were not executed. Additional input, response and serialization details below are selected on 28 November 2026 for normal PR review, not attributed to PR #73.
+
+Current implementation audit (29 November 2026): candidate `81f6245` implements the inventory routes/store and UI. UI and guarded PostgreSQL assertions passed locally; see the [acceptance matrix](../../../traceability.md#follow-up-execution-and-acceptance-matrix). This is not release acceptance.
 
 ## Traceability and layer impact
 
