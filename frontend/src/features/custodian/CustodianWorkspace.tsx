@@ -277,7 +277,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
         const heading = document.getElementById('inventory-heading'); heading?.focus(); heading?.scrollIntoView?.({ block: 'start' });
       }}>Manage Inventory</button>}
       {!integrated && <button type="button" className="custodian-button" onClick={() => setHistoryActive(value => !value)} aria-expanded={historyActive}>Completed History</button>}
-      {(historyActive || historyVisited || task === 'history') && <div hidden={integrated && task !== 'history'}><CompletedHistory role="CUSTODIAN" active={!integrated ? historyActive : task === 'history'} refreshVersion={historyVersion} /></div>}
+      {(historyActive || historyVisited || task === 'history') && <div className="custodian-history" hidden={integrated && task !== 'history'}><CompletedHistory role="CUSTODIAN" active={!integrated ? historyActive : task === 'history'} refreshVersion={historyVersion} /></div>}
 
       {success && (
         <div className="custodian-success" role="status">

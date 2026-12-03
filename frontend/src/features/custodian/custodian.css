@@ -8,6 +8,10 @@
   color: #1f2937;
 }
 
+.custodian-workspace > .custodian-history {
+  min-width: 0;
+}
+
 .custodian-workspace * {
   box-sizing: border-box;
 }
