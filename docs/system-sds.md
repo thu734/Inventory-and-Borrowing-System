@@ -1,7 +1,5 @@
 # BorrowBase System-Level Software Design Specification
 
-> **Current candidate audit — 29 November 2026 (Asia/Bangkok):** Candidate `81f6245` contains the F-05 return path, F-06 due-date/backfill migrations and active-loan projections, F-07 administration, F-08 filtering, and F-09 completed-history paths. F-10 reporting is not implemented. Local execution and remaining limitations are recorded in the [acceptance matrix](traceability.md#follow-up-execution-and-acceptance-matrix); production and CI remain unverified. Historical approvals and acceptance status are unchanged.
-
 > **Q-02 Final Decision — 12 November 2026**
 >
 > Confirmed by Member 2, the F-04 feature owner.
@@ -162,11 +160,9 @@ npm run db:seed
 
 `DATABASE_URL` points to the local database. The seed requires synthetic `SEED_BORROWER_PASSWORD` and `SEED_CUSTODIAN_PASSWORD` values and creates `borrower@example.test`, `custodian@example.test` and synthetic equipment fixtures. Database tests use separately named disposable databases and never reset a running application database.
 
-### 4.4 Planned Sprint 2/3 evolution
+### 4.4 Feature extensions
 
-The [F-05 return contract](sprints/sprint-2/contracts/F-05-equipment-returns.md) reuses existing return fields and Asset-first serialization. [F-06](sprints/sprint-2/contracts/F-06-due-dates-overdue.md) plans nullable `Loan.dueAt`, preservation-checked backfill at checkout +168 hours and validation before any final non-null constraint; `dueAt` and overdue logic are not implemented. [F-07](sprints/sprint-2/contracts/F-07-inventory-administration.md) plans privileged model/Asset mutations under reviewed identity, reference and retirement restrictions. [F-08](sprints/sprint-2/contracts/F-08-search-filtering.md) extends catalog queries and mounted-UI refresh without new schema fields.
-
-[F-09](sprints/sprint-3/contracts/F-09-borrowing-history.md) plans read-only completed-Loan history using return/due data; cancelled requests remain F-03 records. [F-10](sprints/sprint-3/contracts/F-10-inventory-reporting.md) plans consistent-snapshot summaries using persisted inventory/Loans, not an implemented reporting store. PR #73 confirms selected Q-03/Q-04 policies. On 28 November 2026 the implementation baseline selects F-07 write bounds (name/code/category/description limits defined in its contract), dedicated `/api/v1/me/loan-history` and `/api/v1/custodian/loan-history` collections, and `/api/v1/custodian/reports/inventory` with a repeatable-read snapshot. Reuse existing Zod validation, F-01 guards and DTO envelopes. NFR-05 supplies the local catalog/active-Loan/report timing contract. These additional selections are subject to normal PR review, not attributed to PR #73; the operations, schema evolution and tests remain unimplemented/unexecuted.
+F-05 records returns on the existing Loan and uses Asset-first transaction ordering. F-06 persists due dates and derives overdue state for active Loans. F-07 provides guarded Model and Asset administration while preserving referenced history. F-08 applies search and category/availability filters through the catalog query. F-09 provides read-only, role-scoped completed-loan history from existing records. F-10 reporting remains unimplemented; its contract specifies a consistent-snapshot summary from persisted inventory and Loan data.
 
 ## Lab 7 contract delta — Issue #71
 
@@ -180,11 +176,16 @@ The authenticated application shell contains the BorrowBase header, session boot
 
 | UI area | Design |
 |---|---|
-| Authentication | Labeled login form with masked password, pending state, generic credential errors and retryable connection errors |
-| Borrower navigation | F-03 provides My Requests and My Active Loans, request/detail views and the selected-Asset request panel |
-| Custodian navigation | F-04 provides department request/active-loan queue and checkout views; later modules add returns, administration and reporting |
-| Equipment Catalog | F-02 provides model/Asset list and detail views with serviceability and computed availability; it invokes F-03 through the selected physical Asset ID |
-| Future operations | F-05 through F-10 add returns, due/overdue, inventory, search, history and reporting screens in later sprints |
+| Authentication | `AuthProvider` resolves `/api/v1/auth/me` before protected content is rendered. A 401 triggers session revalidation; protected content stays hidden while the result is pending. |
+| Borrower navigation | Equipment, My Requests, My Loans and History. Requests use the selected physical Asset ID and current server availability. |
+| Custodian navigation | Equipment, Requests, Loans, Inventory and History. Reports navigation is omitted until Issue #108 implements F-10; direct entry remains an unavailable state. |
+| Equipment Catalog | F-02 lists and details physical Assets with serviceability and computed availability; it invokes F-03 through the selected Asset ID. |
+| Custodian task views | Requests and Loans are distinct views. The existing inventory adapter currently serves Assets and Models; dedicated Inventory Models routing remains deferred to Issue #107. |
+| Later operations | F-05 through F-09 provide returns, due/overdue behavior, inventory administration, filtering and history. F-10 reporting remains unimplemented. |
+
+The hash route parser centralizes canonical and legacy links; legacy links are normalized without adding a Back-history entry. Route guards determine which view to present but do not replace backend authorization. Only the current task is exposed to assistive technology. Visited task adapters remain mounted in native hidden containers to preserve drafts and filters; active-state guards suppress inactive reads, and returning to a task revalidates its data.
+
+The API client registers mutations with an in-memory operation ledger scoped to the authenticated session. Pending operations suppress duplicate submissions and defer sign-out. Uncertain outcomes are retained across task navigation and are reconciled only through read-only checks; absence does not prove a write failed. The client never retries an uncertain write automatically.
 
 Shared UI conventions use Indigo `#4F46E5`, Sky Blue `#87CEFA`, Slate `#475569` and Off-White `#F8FAFC`. Screens provide explicit loading, empty, success and failure states, visible focus, labeled controls, keyboard operation and responsive layouts from mobile to desktop. Error states do not present uncertain mutations as successful.
 
@@ -318,6 +319,8 @@ No Docker image, GCP project, Cloud Run service, Cloud SQL instance or productio
 7. F-02 supplies selected physical Asset identity to F-03. F-04 consumes PENDING requests and supplies the real checkout-created Loans retrieved by F-03.
 8. Q-02 implemented behavior: when F-04 fulfills one request and creates a Loan, competing requests remain `PENDING`. Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. This supersedes the earlier pending-acknowledgement wording; it does not approve unrelated security/API decisions or full release acceptance.
 9. F-05 through F-10 depend on the shared schema and the state transitions established by F-03/F-04. Due-date, history and reporting behavior must not be inferred from Sprint 1 active-loan retrieval.
+10. The frontend uses centralized hash routing and role-specific task views. Route guards are a presentation boundary; API authentication and authorization remain authoritative. Mounted inactive views preserve local drafts but must not issue reads; task activation reloads authoritative data.
+11. Mutation recovery is client-side and session-scoped. The in-memory ledger blocks duplicate submissions while pending, retains uncertain outcomes without retrying writes, and permits only read-only reconciliation. A 401 restarts session validation before protected content can be shown.
 
 ## 10. Verification status and review limits
 

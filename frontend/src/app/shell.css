@@ -1,0 +1,47 @@
+/* Option E shell and shared primitives. Feature-specific layouts stay in WP-05/06. */
+.bb-app { --bb-canvas:#f6f8fc; --bb-ink:#172033; --bb-muted:#59667c; --bb-border:#e0e5ef; min-height:100vh; background:var(--bb-canvas); color:var(--bb-ink); font-size:14px; line-height:1.5; }
+.bb-app [hidden] { display:none !important; }
+.bb-header { background:#fff; border-bottom:1px solid var(--bb-border); }
+.bb-header-inner { max-width:1280px; margin:auto; padding:12px 24px; display:flex; align-items:center; gap:24px; min-width:0; }
+.bb-brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:#312e81; font-size:19px; flex-shrink:0; }
+.bb-brand-mark { width:36px; height:36px; display:grid; place-items:center; border-radius:8px; color:white; background:var(--indigo); font-weight:800; }
+.bb-navigation { display:flex; align-items:center; flex:1; gap:4px; }
+.bb-navigation a,.bb-navigation>span { display:flex; align-items:center; min-height:44px; padding:10px 12px; color:var(--bb-muted); font-weight:650; text-decoration:none; border-bottom:3px solid transparent; white-space:nowrap; }
+.bb-navigation a[aria-current=page] { color:#3730a3; background:#eef0ff; border-bottom-color:var(--indigo); border-radius:6px 6px 0 0; }
+.bb-navigation a:hover { background:#f1f5f9; }
+.bb-navigation>span { color:#59667c; cursor:not-allowed; flex-direction:column; align-items:flex-start; justify-content:center; }
+.bb-navigation>span small { font-size:10px; font-weight:400; }
+.bb-account { display:flex; align-items:center; gap:12px; min-width:0; margin-left:auto; }
+.bb-user-name { overflow-wrap:anywhere; max-width:150px; font-weight:650; }
+.bb-user-name small { display:block; color:var(--bb-muted); font-weight:400; }
+.bb-app button { min-height:44px; font-size:inherit; }
+.bb-account button { margin:0; white-space:nowrap; }
+.bb-button-secondary { background:white; border:1px solid var(--bb-border); color:#334155; }
+.bb-menu-toggle { display:none; }
+.bb-main { display:block; place-items:normal; width:100%; max-width:1200px; min-height:calc(100vh - 80px); padding:32px 24px 48px; }
+.bb-page-header { margin-bottom:24px; }
+.bb-page-header h1 { font-size:32px; line-height:1.2; margin:4px 0 8px; color:var(--bb-ink); }
+.bb-eyebrow { color:var(--bb-muted); font-size:12px; margin:0; }
+.bb-task-panel { width:100%; background:white; padding:24px; border:1px solid var(--bb-border); border-radius:12px; min-width:0; }
+.bb-task-panel>.equipment-catalog,.bb-task-panel>.borrowing,.bb-task-panel>.custodian-workspace { margin:0; border-top:0; padding-top:0; }
+.bb-feedback { padding:16px; margin:0 0 16px; border:1px solid #c7d2fe; background:#eef0ff; border-radius:8px; overflow-wrap:anywhere; }
+.bb-feedback-error { border-color:#fecdd3; background:#fff1f2; }
+.bb-feedback p { margin:6px 0; }
+.bb-app :where(input,select,textarea) { font:inherit; min-height:44px; border:1px solid #94a3b8; border-radius:8px; max-width:100%; padding:10px 12px; }
+.bb-app :where(form) { display:flex; flex-direction:column; gap:8px; }
+.bb-app :focus-visible { outline:3px solid #4338ca; outline-offset:3px; }
+.bb-app .bb-page-header h1:focus,.bb-main:focus { outline:none; }
+.bb-main>.login-card { margin:32px auto; }
+@media(max-width:1050px) { .bb-header-inner { gap:12px; } .bb-navigation a,.bb-navigation>span { padding:10px 8px; } .bb-user-name { max-width:100px; } }
+@media(max-width:850px) {
+ .bb-header-inner { flex-wrap:wrap; padding:12px 16px; gap:12px; }
+ .bb-brand { flex:1; } .bb-menu-toggle { display:block; margin:0; background:white; border:1px solid var(--bb-border); }
+ .bb-account { width:100%; justify-content:space-between; order:2; } .bb-user-name { max-width:70%; }
+ .bb-navigation { display:none; width:100%; flex:none; order:3; flex-wrap:wrap; } .bb-navigation-open { display:flex; }
+ .bb-navigation a,.bb-navigation>span { flex:1 0 40%; }
+ .bb-main { padding:24px 16px 40px; } .bb-page-header h1 { font-size:26px; } .bb-task-panel { padding:16px; }
+}
+@media(prefers-reduced-motion:reduce) { .bb-app * { scroll-behavior:auto !important; transition:none !important; } }
+
+.bb-app .catalog-filters { flex-direction:row; }
+@media(max-width:560px) { .bb-app .catalog-filters { flex-direction:column; align-items:stretch; } }

@@ -4,6 +4,14 @@ import { hash } from 'argon2';
 import { mkdir } from 'node:fs/promises';
 
 const origin = 'http://127.0.0.1:5173';
+// Shared navigation works at desktop and collapsed-menu widths.
+async function selectTask(page, name) {
+  const link = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true });
+  if (!await link.isVisible()) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await link.click();
+  await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
+}
+
 const route = async (page, path) => page.evaluate(async path => {
   const response = await fetch(`/api/v1${path}`);
   return { status: response.status, body: await response.json() };
@@ -39,7 +47,7 @@ export async function runBaseline(password, db, verifyOwners) {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('heading', { name: `Welcome, ${name}` })).toBeVisible();
+    await expect(page.locator('.bb-user-name')).toContainText(name);
   };
   const test = async (id, fn) => {
     currentCase = id.replace(/[^A-Za-z0-9_-]/g, '_');
@@ -73,7 +81,7 @@ export async function runBaseline(password, db, verifyOwners) {
         await login(page, 'borrower@example.test', 'Demo Borrower');
         const cookies = await context.cookies();
         await page.reload();
-        await expect(page.getByRole('heading', { name: 'Welcome, Demo Borrower' })).toBeVisible();
+        await expect(page.locator('.bb-user-name')).toContainText('Demo Borrower');
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
         await context.addCookies(cookies);
@@ -107,19 +115,37 @@ export async function runBaseline(password, db, verifyOwners) {
         expect(concealed.body.error.code).toBe(missing.body.error.code);
         expect(concealed.body.error.message).toBe(missing.body.error.message);
         expect(concealed.body.data).toBeUndefined();
-        await a.page.getByRole('button', { name: 'My Requests' }).click();
+        await selectTask(a.page, 'My Requests');
         await expect(a.page.getByRole('heading', { name: 'My Requests' })).toBeVisible();
         await a.page.getByRole('button', { name: 'E2E-PENDING — E2E Fixture Model', exact: true }).click();
         await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
-        expect(new URL(a.page.url()).hash).toBe(`#requests/${own.id}`);
+        expect(new URL(a.page.url()).hash).toBe(`#/my-requests/${own.id}`);
         await a.page.reload();
         await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
         await a.page.goBack();
         await expect(a.page.getByRole('heading', { name: 'My Requests' })).toBeVisible();
         await a.page.goForward();
         await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
-        await expect(custodian.page.getByRole('heading', { name: 'Custodian Workspace' })).toBeVisible();
-        await expect(custodian.page.getByRole('button', { name: 'My Requests' })).toHaveCount(0);
+        await expect(custodian.page.getByRole('heading', { name: 'Equipment', level: 1 })).toBeVisible();
+        await expect(custodian.page.getByRole('link', { name: 'My Requests' })).toHaveCount(0);
+        await expect(a.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Equipment', 'My Requests', 'My Loans', 'History']);
+        await selectTask(a.page, 'My Loans');
+        await expect(a.page.getByRole('searchbox')).toHaveCount(0);
+        await a.page.getByRole('link', { name: 'Skip to content' }).focus();
+        const before = new URL(a.page.url()).hash;
+        await a.page.keyboard.press('Enter');
+        expect(new URL(a.page.url()).hash).toBe(before);
+        await expect(a.page.getByRole('main')).toBeFocused();
+        await selectTask(custodian.page, 'Requests');
+        await expect(custodian.page.getByRole('heading', { name: 'Active Loans' })).toHaveCount(0);
+        await selectTask(custodian.page, 'Loans');
+        await expect(custodian.page.getByRole('heading', { name: 'Borrowing Requests' })).toHaveCount(0);
+        await custodian.page.evaluate(() => { window.location.hash = 'requests'; });
+        await expect(custodian.page.getByRole('heading', { name: 'Forbidden' })).toBeVisible();
+        expect(new URL(custodian.page.url()).hash).toBe('#/my-requests');
+        await a.page.evaluate(() => { window.location.hash = '/not-a-page'; });
+        await expect(a.page.getByRole('heading', { name: 'Not found' })).toBeVisible();
+        console.log('L-01 assertions passed within B-02; B-04/B-10 cover pending and uncertain navigation.');
       } finally { await a.context.close(); await custodian.context.close(); }
     });
 
@@ -128,7 +154,7 @@ export async function runBaseline(password, db, verifyOwners) {
       try {
         await login(a.page, 'borrower@example.test', 'Demo Borrower');
         await login(custodian.page, 'custodian@example.test', 'Demo Custodian');
-        const catalog = a.page.locator('section').filter({ has: a.page.getByRole('heading', { name: 'Equipment Catalog' }) });
+        const catalog = a.page.getByRole('region', { name: 'Equipment Catalog' });
         await a.page.getByLabel('Search equipment').fill('e2e-pending');
         await a.page.getByLabel('Category', { exact: true }).fill('E2E');
         await a.page.getByLabel('Availability').selectOption('true');
@@ -181,6 +207,11 @@ export async function runBaseline(password, db, verifyOwners) {
         const box = await submit.boundingBox();
         if (!box) throw new Error('Pending request button has no bounding box');
         await a.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await selectTask(a.page, 'My Loans');
+        await expect(a.page.getByRole('status', { name: 'Change in progress' })).toBeVisible();
+        await expect(a.page.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+        await a.page.evaluate(id => { window.location.hash = `/equipment/${id}/request`; }, asset.id);
+        await expect(a.page.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
         releaseWrite();
         await expect(a.page.getByText('Request saved — PENDING')).toBeVisible();
         await a.page.unroute('**/api/v1/borrow-requests');
@@ -226,6 +257,7 @@ export async function runBaseline(password, db, verifyOwners) {
       const c = await newPage();
       try {
         await login(c.page, 'custodian@example.test', 'Demo Custodian');
+        await selectTask(c.page, 'Requests');
         const card = c.page.locator('article').filter({ hasText: selected.id });
         await expect(card).toContainText('Demo Borrower');
         await card.getByRole('button', { name: 'Checkout', exact: true }).click();
@@ -281,8 +313,8 @@ export async function runBaseline(password, db, verifyOwners) {
           return (await fetch(`/api/v1/custodian/loans/${loanId}/return`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: '{}' })).status;
         }, fixtures[0].id);
         expect(denied).toBe(403);
-        await a.page.getByRole('button', { name: 'My Active Loans' }).click();
-        await expect(a.page.getByRole('heading', { name: 'My Active Loans' })).toBeVisible();
+        await selectTask(a.page, 'My Loans');
+        await expect(a.page.getByRole('heading', { name: 'My Loans' })).toBeVisible();
         await expect(a.page.getByRole('button', { name: /E2E-ACTIVE/ })).toBeVisible();
         await expect(a.page.getByRole('button', { name: /E2E-FUTURE/ })).toBeVisible();
         await expect(a.page.getByRole('button', { name: /E2E-FOREIGN-ACTIVE/ })).toHaveCount(0);
@@ -314,8 +346,9 @@ export async function runBaseline(password, db, verifyOwners) {
       try {
         await login(c.page, 'custodian@example.test', 'Demo Custodian');
         await login(a.page, 'borrower@example.test', 'Demo Borrower');
-        const catalog = c.page.getByRole('heading', { name: 'Equipment Catalog' }).locator('..');
+        const catalog = c.page.locator('.equipment-catalog');
         await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-OK' })).toContainText(/Availability:\s*Unavailable/);
+        await selectTask(c.page, 'Loans');
         for (const { asset, loan } of records) {
           const row = c.page.locator('li').filter({ hasText: loan.id });
           await row.getByRole('button', { name: 'Return', exact: true }).click();
@@ -334,6 +367,7 @@ export async function runBaseline(password, db, verifyOwners) {
           }, loan.id);
           expect(retry).toBe(409);
         }
+        await selectTask(c.page, 'Equipment');
         await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-OK' })).toContainText(/Availability:\s*Available/);
         await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-MAINT' })).toContainText(/Availability:\s*Unavailable/);
         expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: competitor.id } })).status).toBe('PENDING');
@@ -348,13 +382,17 @@ export async function runBaseline(password, db, verifyOwners) {
       const c = await newPage();
       try {
         await login(c.page, 'custodian@example.test', 'Demo Custodian');
-        await c.page.getByRole('button', { name: 'Manage Inventory' }).click();
+        await selectTask(c.page, 'Inventory');
         const modelForm = c.page.getByRole('form', { name: 'Create Model' });
         const assetForm = c.page.getByRole('form', { name: 'Register Asset' });
         await modelForm.getByRole('button', { name: 'Create Model' }).click();
         await expect(modelForm.getByText(/Model name must contain/)).toBeVisible();
         await modelForm.getByLabel('Model name').fill('E2E B08 Model');
         await modelForm.getByLabel('Category').fill('E2E B08');
+        await selectTask(c.page, 'Equipment');
+        await selectTask(c.page, 'Inventory');
+        await expect(modelForm.getByLabel('Model name')).toHaveValue('E2E B08 Model');
+        await expect(modelForm.getByLabel('Category')).toHaveValue('E2E B08');
         await modelForm.getByRole('button', { name: 'Create Model' }).click();
         await expect(assetForm.getByRole('option', { name: 'E2E B08 Model (E2E B08)' })).toHaveCount(1);
         const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E B08 Model', category: 'E2E B08' } });
@@ -364,7 +402,9 @@ export async function runBaseline(password, db, verifyOwners) {
         await expect(c.page.getByRole('button', { name: 'Edit Asset E2E-B08-ASSET' })).toBeVisible();
         const asset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-B08-ASSET' } });
         expect(asset.equipmentModelId).toBe(model.id);
-        await expect(c.page.getByRole('heading', { name: 'Equipment Catalog' }).locator('..').locator('li').filter({ hasText: 'E2E-B08-ASSET' })).toHaveCount(1);
+        await selectTask(c.page, 'Equipment');
+        await expect(c.page.getByRole('region', { name: 'Equipment Catalog' }).locator('li').filter({ hasText: 'E2E-B08-ASSET' })).toHaveCount(1);
+        await selectTask(c.page, 'Inventory');
         await assetForm.getByLabel('Equipment Model').selectOption(model.id);
         await assetForm.getByLabel('Asset code').fill('E2E-B08-ASSET');
         const duplicate = c.page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/assets' && r.request().method() === 'POST');
@@ -399,10 +439,12 @@ export async function runBaseline(password, db, verifyOwners) {
         expect((await retireConflict).status()).toBe(409);
         const activeAsset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-ACTIVE' } });
         const active = await db.loan.findFirstOrThrow({ where: { assetId: activeAsset.id, returnedAt: null } });
+        await selectTask(c.page, 'Loans');
         const loanRow = c.page.locator('li').filter({ hasText: active.id });
         await loanRow.getByRole('button', { name: 'Return', exact: true }).click();
         await loanRow.getByRole('button', { name: 'Confirm return' }).click();
         await expect(loanRow).toHaveCount(0);
+        await selectTask(c.page, 'Inventory');
         await c.page.getByRole('button', { name: 'Refresh Inventory' }).click();
         await c.page.getByRole('button', { name: 'Retire E2E-ACTIVE', exact: true }).click();
         await c.page.getByRole('button', { name: 'Confirm retirement' }).click();
@@ -447,14 +489,14 @@ export async function runBaseline(password, db, verifyOwners) {
         expect(ch.body.data.items.find(item => item.id === returned.id).borrower.id).toBe(bUser.id);
         expect((await route(b.page, '/me/loan-history?invalid=1')).status).toBe(400);
         expect((await route(b.page, `/me/loans/${returned.id}`)).status).toBe(404);
-        await b.page.getByRole('button', { name: 'Completed History' }).click();
+        await selectTask(b.page, 'History');
         await expect(b.page.getByRole('table', { name: 'Completed History' })).toContainText('E2E-RETURNED');
         await expect(b.page.getByRole('table', { name: 'Completed History' })).toContainText('Return Custodian not recorded');
-        await custodian.page.getByRole('button', { name: 'Completed History' }).click();
+        await selectTask(custodian.page, 'History');
         await expect(custodian.page.getByRole('table', { name: 'Completed History' })).toContainText('E2E-RETURNED');
         await expect(custodian.page.getByRole('table', { name: 'Completed History' })).toContainText('Return Custodian not recorded');
         await empty.page.route('**/api/v1/me/loan-history', route => route.abort());
-        await empty.page.getByRole('button', { name: 'Completed History' }).click();
+        await selectTask(empty.page, 'History');
         await expect(empty.page.getByRole('button', { name: 'Retry history' })).toBeVisible();
         await empty.page.unroute('**/api/v1/me/loan-history');
         await empty.page.getByRole('button', { name: 'Retry history' }).click();
@@ -486,14 +528,17 @@ export async function runBaseline(password, db, verifyOwners) {
           await route.abort();
         });
         await a.page.getByRole('button', { name: 'Submit request' }).click();
-        await expect(a.page.getByRole('alert')).toContainText('outcome could not be confirmed');
+        await expect(a.page.getByText(/Check My Requests before submitting again/)).toBeVisible();
         expect(serverStatus).toBe(201);
         expect(writes).toBe(1);
         await expect(a.page.getByRole('button', { name: 'Submit request' })).toBeDisabled();
         expect(await db.borrowRequest.count({ where: { assetId: asset.id, status: 'PENDING' } })).toBe(1);
         await a.page.unroute('**/api/v1/borrow-requests');
-        await a.page.getByRole('button', { name: 'My Requests' }).click();
+        await selectTask(a.page, 'My Requests');
         await expect(a.page.getByRole('button', { name: /E2E-B10/ })).toBeVisible();
+        await a.page.evaluate(id => { window.location.hash = `/equipment/${id}/request`; }, asset.id);
+        await expect(a.page.getByRole('button', { name: 'Submit request' })).toBeDisabled();
+        await expect(a.page.getByRole('alert', { name: 'Outcome needs review' })).toBeVisible();
         expect(writes).toBe(1);
       } finally { await a.context.close(); }
     });
@@ -545,11 +590,11 @@ export async function runBaseline(password, db, verifyOwners) {
           const bounds = await submit.boundingBox();
           expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1).toBe(true);
           await check('borrower-request');
-          for (const [button, heading, label] of [['My Requests', 'My Requests', 'borrower-requests'], ['My Active Loans', 'My Active Loans', 'borrower-loans'], ['Completed History', 'Completed History', 'borrower-history']]) {
-            await page.getByRole('button', { name: button, exact: true }).click();
-            await page.getByRole('heading', { name: heading, exact: true }).scrollIntoViewIfNeeded();
+          for (const [button, heading, label] of [['My Requests', 'My Requests', 'borrower-requests'], ['My Loans', 'My Loans', 'borrower-loans'], ['History', 'History', 'borrower-history']]) {
+            await selectTask(page, button);
+            await page.getByRole('heading', { name: heading, exact: true, level: 1 }).scrollIntoViewIfNeeded();
             await check(label);
-            if (button === 'Completed History') await checkHistoryScroll();
+            if (button === 'History') await checkHistoryScroll();
             if (button === 'My Requests') {
               const pending = page.getByRole('region', { name: 'Your borrowing records' }).locator('li').filter({ hasText: 'E2E-PENDING' });
               const trigger = pending.getByRole('button', { name: 'Cancel request', exact: true });
@@ -563,16 +608,17 @@ export async function runBaseline(password, db, verifyOwners) {
           await page.getByRole('button', { name: 'Sign out' }).click();
           await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
           await login(page, 'custodian@example.test', 'Demo Custodian');
-          await page.getByRole('heading', { name: 'Custodian Workspace' }).scrollIntoViewIfNeeded();
+          await selectTask(page, 'Requests');
           await check('custodian-workspace');
-          await page.getByRole('button', { name: 'Manage Inventory' }).click();
-          await page.getByRole('heading', { name: 'Inventory Administration' }).scrollIntoViewIfNeeded();
+          await selectTask(page, 'Inventory');
+          await page.getByRole('heading', { name: 'Inventory', level: 1 }).scrollIntoViewIfNeeded();
           await check('custodian-inventory');
           const modelForm = page.getByRole('form', { name: 'Create Model' });
           await modelForm.getByRole('button', { name: 'Create Model' }).click();
           await expect(modelForm.getByLabel('Model name')).toHaveAttribute('aria-invalid', 'true');
           await expect(modelForm.getByText(/Model name must contain/)).toBeVisible();
           await check('custodian-validation');
+          await selectTask(page, 'Loans');
           const loan = page.getByRole('region', { name: 'Active Loans' }).locator('li').filter({ hasText: 'E2E-B11-ACTIVE' });
           const returnTrigger = loan.getByRole('button', { name: 'Return', exact: true });
           await returnTrigger.click();
@@ -580,8 +626,8 @@ export async function runBaseline(password, db, verifyOwners) {
           await check('custodian-confirmation');
           await loan.getByRole('button', { name: 'Cancel', exact: true }).click();
           await expect(returnTrigger).toBeFocused();
-          await page.getByRole('button', { name: 'Completed History' }).click();
-          await page.getByRole('heading', { name: 'Completed History' }).scrollIntoViewIfNeeded();
+          await selectTask(page, 'History');
+          await page.getByRole('heading', { name: 'History', level: 1 }).scrollIntoViewIfNeeded();
           await check('custodian-history');
           await checkHistoryScroll();
         } finally { await context.close(); }

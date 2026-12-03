@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../app/App';
+import { IntegratedFeatures as App } from '../../test/IntegratedFeatures';
 import { ApiError } from '../../lib/api-client';
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));
