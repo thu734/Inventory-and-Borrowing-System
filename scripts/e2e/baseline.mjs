@@ -1,0 +1,592 @@
+import { chromium, expect } from '@playwright/test';
+import { createHash, randomUUID } from 'node:crypto';
+import { hash } from 'argon2';
+import { mkdir } from 'node:fs/promises';
+
+const origin = 'http://127.0.0.1:5173';
+const route = async (page, path) => page.evaluate(async path => {
+  const response = await fetch(`/api/v1${path}`);
+  return { status: response.status, body: await response.json() };
+}, path);
+
+export async function runBaseline(password, db, verifyOwners) {
+  const results = [];
+  const browser = await chromium.launch({ headless: true });
+  let currentCase = 'setup', contextNumber = 0;
+  await mkdir('.playwright-private/baseline-evidence', { recursive: true });
+  const newContext = async viewport => {
+    const context = await browser.newContext({ viewport });
+    await context.tracing.start({ screenshots: true, snapshots: true });
+    const close = context.close.bind(context);
+    const evidence = `.playwright-private/baseline-evidence/${currentCase}-${++contextNumber}`;
+    context.close = async () => {
+      try {
+        const page = context.pages()[0];
+        if (page && !page.isClosed()) await page.screenshot({ path: `${evidence}.png` });
+        await context.tracing.stop({ path: `${evidence}.zip` });
+      } finally { await close(); }
+    };
+    return context;
+  };
+  const newPage = async () => {
+    const context = await newContext({ width: 1280, height: 720 });
+    const page = await context.newPage();
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    return { context, page };
+  };
+  const login = async (page, email, name) => {
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: `Welcome, ${name}` })).toBeVisible();
+  };
+  const test = async (id, fn) => {
+    currentCase = id.replace(/[^A-Za-z0-9_-]/g, '_');
+    await verifyOwners();
+    try { await fn(); results.push({ id, status: 'PASS' }); console.log(`${id} PASS`); }
+    catch (error) {
+      results.push({ id, status: 'FAIL' });
+      console.error(`${id} FAIL: ${String(error.message).replaceAll(password, '[redacted]').slice(0, 1800)}`);
+    }
+  };
+  try {
+    await test('B-01', async () => {
+      const inactiveEmail = `e2e-inactive-${randomUUID()}@example.test`;
+      await db.user.create({ data: { normalizedEmail: inactiveEmail, displayName: 'Inactive fixture', role: 'BORROWER', isActive: false, passwordHash: await hash(password) } });
+      const { context, page } = await newPage();
+      try {
+        let loginPosts = 0;
+        page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/auth/login') loginPosts++; });
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        expect(loginPosts).toBe(0);
+        await page.getByLabel('Email').fill('borrower@example.test');
+        await page.getByLabel('Password').fill('incorrect-test-password');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        expect((await route(page, '/auth/me')).status).toBe(401);
+        await page.getByLabel('Email').fill(inactiveEmail);
+        await page.getByLabel('Password').fill(password);
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        expect((await route(page, '/auth/me')).status).toBe(401);
+        await login(page, 'borrower@example.test', 'Demo Borrower');
+        const cookies = await context.cookies();
+        await page.reload();
+        await expect(page.getByRole('heading', { name: 'Welcome, Demo Borrower' })).toBeVisible();
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+        await context.addCookies(cookies);
+        expect((await route(page, '/auth/me')).status).toBe(401);
+        await context.clearCookies();
+        await login(page, 'borrower@example.test', 'Demo Borrower');
+        const cookie = (await context.cookies()).find(item => item.name === 'cpe_session');
+        if (!cookie) throw new Error('Missing session cookie');
+        const tokenHash = createHash('sha256').update(cookie.value).digest('hex');
+        await verifyOwners();
+        await db.session.update({ where: { tokenHash }, data: { createdAt: new Date('1999-01-01T00:00:00Z'), expiresAt: new Date('2000-01-01T00:00:00Z') } });
+        await page.reload();
+        await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+      } finally { await context.close(); }
+    });
+
+    await test('B-02', async () => {
+      const borrower = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
+      const other = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'e2e-borrower-b@example.test' } });
+      const own = await db.borrowRequest.findFirstOrThrow({ where: { borrowerId: borrower.id, asset: { assetCode: 'E2E-PENDING' } } });
+      const foreign = await db.borrowRequest.findFirstOrThrow({ where: { borrowerId: other.id, asset: { assetCode: 'E2E-PENDING' } } });
+      const a = await newPage(), custodian = await newPage();
+      try {
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        await login(custodian.page, 'custodian@example.test', 'Demo Custodian');
+        expect((await route(a.page, '/custodian/borrow-requests')).status).toBe(403);
+        expect((await route(custodian.page, '/custodian/borrow-requests')).status).toBe(200);
+        const concealed = await route(a.page, `/me/borrow-requests/${foreign.id}`);
+        const missing = await route(a.page, `/me/borrow-requests/${randomUUID()}`);
+        expect(concealed.status).toBe(404); expect(missing.status).toBe(404);
+        expect(concealed.body.error.code).toBe(missing.body.error.code);
+        expect(concealed.body.error.message).toBe(missing.body.error.message);
+        expect(concealed.body.data).toBeUndefined();
+        await a.page.getByRole('button', { name: 'My Requests' }).click();
+        await expect(a.page.getByRole('heading', { name: 'My Requests' })).toBeVisible();
+        await a.page.getByRole('button', { name: 'E2E-PENDING — E2E Fixture Model', exact: true }).click();
+        await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
+        expect(new URL(a.page.url()).hash).toBe(`#requests/${own.id}`);
+        await a.page.reload();
+        await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
+        await a.page.goBack();
+        await expect(a.page.getByRole('heading', { name: 'My Requests' })).toBeVisible();
+        await a.page.goForward();
+        await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
+        await expect(custodian.page.getByRole('heading', { name: 'Custodian Workspace' })).toBeVisible();
+        await expect(custodian.page.getByRole('button', { name: 'My Requests' })).toHaveCount(0);
+      } finally { await a.context.close(); await custodian.context.close(); }
+    });
+
+    await test('B-03', async () => {
+      const a = await newPage(), custodian = await newPage();
+      try {
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        await login(custodian.page, 'custodian@example.test', 'Demo Custodian');
+        const catalog = a.page.locator('section').filter({ has: a.page.getByRole('heading', { name: 'Equipment Catalog' }) });
+        await a.page.getByLabel('Search equipment').fill('e2e-pending');
+        await a.page.getByLabel('Category', { exact: true }).fill('E2E');
+        await a.page.getByLabel('Availability').selectOption('true');
+        await a.page.getByRole('button', { name: 'Search', exact: true }).click();
+        const row = catalog.locator('li').filter({ hasText: 'E2E-PENDING' });
+        await expect(row).toHaveCount(1);
+        await expect(catalog.locator('li')).toHaveCount(1);
+        await expect(row.getByRole('button', { name: 'Request E2E-PENDING' })).toBeVisible();
+        const asset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-PENDING' } });
+        const detail = a.page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/assets/${asset.id}` && response.request().method() === 'GET');
+        await row.getByRole('button', { name: 'View Details' }).click();
+        expect((await detail).status()).toBe(200);
+        await expect(a.page.getByRole('region', { name: 'Equipment details' })).toContainText('E2E-PENDING');
+        await a.page.getByLabel('Category', { exact: true }).fill('Not E2E');
+        await a.page.getByRole('button', { name: 'Search', exact: true }).click();
+        await expect(a.page.getByText('No equipment matches your filters.')).toBeVisible();
+        await a.page.getByRole('button', { name: 'Clear filters' }).click();
+        await expect(a.page.getByLabel('Search equipment')).toHaveValue('');
+        await expect(catalog.getByRole('button', { name: 'Request E2E-RETIRED' })).toHaveCount(0);
+        await expect(custodian.page.getByRole('button', { name: 'Request E2E-PENDING' })).toHaveCount(0);
+        await a.page.getByLabel('Search equipment').fill('e2e fixture model');
+        await a.page.getByRole('button', { name: 'Search', exact: true }).click();
+        await expect(catalog.locator('li')).toHaveCount(4);
+      } finally { await a.context.close(); await custodian.context.close(); }
+    });
+
+    await test('B-04', async () => {
+      await verifyOwners();
+      const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E Fixture Model', category: 'E2E' } });
+      const asset = await db.asset.create({ data: { equipmentModelId: model.id, assetCode: 'E2E-B04' } });
+      const a = await newPage(), b = await newPage();
+      try {
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        await login(b.page, 'e2e-borrower-b@example.test', 'E2E Borrower B');
+        let writes = 0;
+        a.page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/borrow-requests') writes++; });
+        await a.page.getByRole('button', { name: 'Request E2E-B04' }).click();
+        await expect(a.page.getByRole('heading', { name: 'Request selected Asset' })).toBeVisible();
+        let releaseWrite, markStarted;
+        const gate = new Promise(resolve => { releaseWrite = resolve; });
+        const started = new Promise(resolve => { markStarted = resolve; });
+        await a.page.route('**/api/v1/borrow-requests', async route => {
+          if (route.request().method() !== 'POST') return route.continue();
+          markStarted(); await gate; await route.continue();
+        });
+        await a.page.getByRole('button', { name: 'Submit request' }).click();
+        await started;
+        const submit = a.page.getByRole('button', { name: 'Submitting…' });
+        await expect(submit).toBeDisabled();
+        const box = await submit.boundingBox();
+        if (!box) throw new Error('Pending request button has no bounding box');
+        await a.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        releaseWrite();
+        await expect(a.page.getByText('Request saved — PENDING')).toBeVisible();
+        await a.page.unroute('**/api/v1/borrow-requests');
+        expect(writes).toBe(1);
+        await a.page.getByRole('button', { name: 'View saved request' }).click();
+        await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
+        const record = await db.borrowRequest.findFirstOrThrow({ where: { assetId: asset.id, borrower: { normalizedEmail: 'borrower@example.test' } } });
+        await a.page.reload();
+        await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
+        expect((await route(b.page, `/me/borrow-requests/${record.id}`)).status).toBe(404);
+        const create = page => page.evaluate(async assetId => {
+          const me = await (await fetch('/api/v1/auth/me')).json();
+          return (await fetch('/api/v1/borrow-requests', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: JSON.stringify({ assetId }) })).status;
+        }, asset.id);
+        expect(await create(a.page)).toBe(409);
+        expect(await create(b.page)).toBe(201);
+        const cancel = (page, requestId) => page.evaluate(async requestId => {
+          const me = await (await fetch('/api/v1/auth/me')).json();
+          return (await fetch(`/api/v1/me/borrow-requests/${requestId}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: '{}' })).status;
+        }, requestId);
+        expect(await cancel(b.page, record.id)).toBe(404);
+        expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: record.id } })).status).toBe('PENDING');
+        const fulfilled = await db.borrowRequest.findFirstOrThrow({ where: { status: 'FULFILLED', borrower: { normalizedEmail: 'borrower@example.test' }, asset: { assetCode: 'E2E-ACTIVE' } } });
+        expect(await cancel(a.page, fulfilled.id)).toBe(409);
+        expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: fulfilled.id } })).status).toBe('FULFILLED');
+        await a.page.getByRole('button', { name: 'Cancel request', exact: true }).click();
+        await a.page.getByRole('button', { name: 'Confirm cancellation' }).click();
+        await expect(a.page.getByText(/has been cancelled/)).toBeVisible();
+        expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: record.id } })).status).toBe('CANCELLED');
+        const repeat = await cancel(a.page, record.id);
+        expect(repeat).toBe(409);
+      } finally { await a.context.close(); await b.context.close(); }
+    });
+
+    await test('B-05', async () => {
+      await verifyOwners();
+      const aUser = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
+      const bUser = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'e2e-borrower-b@example.test' } });
+      const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E Fixture Model', category: 'E2E' } });
+      const asset = await db.asset.create({ data: { equipmentModelId: model.id, assetCode: 'E2E-B05' } });
+      const selected = await db.borrowRequest.create({ data: { assetId: asset.id, borrowerId: aUser.id } });
+      const competitor = await db.borrowRequest.create({ data: { assetId: asset.id, borrowerId: bUser.id } });
+      const c = await newPage();
+      try {
+        await login(c.page, 'custodian@example.test', 'Demo Custodian');
+        const card = c.page.locator('article').filter({ hasText: selected.id });
+        await expect(card).toContainText('Demo Borrower');
+        await card.getByRole('button', { name: 'Checkout', exact: true }).click();
+        const response = c.page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/custodian/borrow-requests/${selected.id}/checkout` && r.request().method() === 'POST');
+        await card.getByRole('button', { name: 'Confirm checkout' }).click();
+        expect((await response).status()).toBe(201);
+        const loan = await db.loan.findUniqueOrThrow({ where: { borrowRequestId: selected.id } });
+        expect(loan.borrowerId).toBe(aUser.id); expect(loan.assetId).toBe(asset.id);
+        expect(loan.dueAt.getTime() - loan.checkedOutAt.getTime()).toBe(168 * 60 * 60 * 1000);
+        expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: competitor.id } })).status).toBe('PENDING');
+        const assetResponse = await route(c.page, `/assets/${asset.id}`);
+        expect(assetResponse.body.data.available).toBe(false);
+        await expect(c.page.locator('article').filter({ hasText: competitor.id }).getByRole('button', { name: 'Checkout unavailable' })).toBeDisabled();
+        const repeat = await c.page.evaluate(async id => {
+          const me = await (await fetch('/api/v1/auth/me')).json();
+          return (await fetch(`/api/v1/custodian/borrow-requests/${id}/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: '{}' })).status;
+        }, selected.id);
+        expect(repeat).toBe(409);
+        expect(await db.loan.count({ where: { assetId: asset.id } })).toBe(1);
+      } finally { await c.context.close(); }
+    });
+
+    await test('B-06', async () => {
+      await verifyOwners();
+      const borrower = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
+      const other = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'e2e-borrower-b@example.test' } });
+      const custodian = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'custodian@example.test' } });
+      const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E Fixture Model', category: 'E2E' } });
+      const fixtures = [];
+      for (const [code, owner] of [['E2E-FUTURE', borrower], ['E2E-FOREIGN-ACTIVE', other]]) {
+        const asset = await db.asset.create({ data: { equipmentModelId: model.id, assetCode: code } });
+        const checkedOutAt = new Date('2099-01-01T00:00:00Z');
+        const request = await db.borrowRequest.create({ data: { borrowerId: owner.id, assetId: asset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+        fixtures.push(await db.loan.create({ data: { borrowRequestId: request.id, borrowerId: owner.id, assetId: asset.id, checkedOutById: custodian.id, checkedOutAt, dueAt: new Date('2099-01-08T00:00:00Z') } }));
+      }
+      const a = await newPage(), b = await newPage();
+      try {
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        await login(b.page, 'e2e-borrower-b@example.test', 'E2E Borrower B');
+        const response = await route(a.page, '/me/loans');
+        expect(response.status).toBe(200);
+        const active = response.body.data.items;
+        expect(active.some(item => item.asset.assetCode === 'E2E-ACTIVE' && item.overdue)).toBe(true);
+        expect(active.some(item => item.asset.assetCode === 'E2E-FUTURE' && !item.overdue)).toBe(true);
+        expect(active.some(item => item.id === fixtures[1].id)).toBe(false);
+        const otherLoans = await route(b.page, '/me/loans');
+        expect(otherLoans.status).toBe(200);
+        expect(otherLoans.body.data.items.some(item => item.id === fixtures[1].id)).toBe(true);
+        expect(otherLoans.body.data.items.some(item => item.id === fixtures[0].id)).toBe(false);
+        expect((await route(a.page, `/me/loans/${fixtures[1].id}`)).status).toBe(404);
+        const denied = await a.page.evaluate(async loanId => {
+          const me = await (await fetch('/api/v1/auth/me')).json();
+          return (await fetch(`/api/v1/custodian/loans/${loanId}/return`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: '{}' })).status;
+        }, fixtures[0].id);
+        expect(denied).toBe(403);
+        await a.page.getByRole('button', { name: 'My Active Loans' }).click();
+        await expect(a.page.getByRole('heading', { name: 'My Active Loans' })).toBeVisible();
+        await expect(a.page.getByRole('button', { name: /E2E-ACTIVE/ })).toBeVisible();
+        await expect(a.page.getByRole('button', { name: /E2E-FUTURE/ })).toBeVisible();
+        await expect(a.page.getByRole('button', { name: /E2E-FOREIGN-ACTIVE/ })).toHaveCount(0);
+        await expect(a.page.getByRole('button', { name: /^Return$/ })).toHaveCount(0);
+        await a.page.getByRole('button', { name: /E2E-FUTURE/ }).click();
+        await expect(a.page.getByRole('heading', { name: 'Active Loan detail' })).toBeVisible();
+        await expect(a.page.locator('time[datetime="2099-01-08T00:00:00.000Z"]')).toContainText('08/01/2099');
+        await a.page.reload();
+        await expect(a.page.getByRole('heading', { name: 'Active Loan detail' })).toBeVisible();
+      } finally { await a.context.close(); await b.context.close(); }
+    });
+
+    await test('B-07', async () => {
+      await verifyOwners();
+      const borrower = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
+      const custodian = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'custodian@example.test' } });
+      const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E Fixture Model', category: 'E2E' } });
+      const records = [];
+      for (const [code, state] of [['E2E-B07-OK', 'SERVICEABLE'], ['E2E-B07-MAINT', 'MAINTENANCE']]) {
+        const asset = await db.asset.create({ data: { equipmentModelId: model.id, assetCode: code, serviceability: state } });
+        const time = new Date('2026-03-01T00:00:00Z');
+        const request = await db.borrowRequest.create({ data: { assetId: asset.id, borrowerId: borrower.id, status: 'FULFILLED', fulfilledAt: time } });
+        const loan = await db.loan.create({ data: { borrowRequestId: request.id, assetId: asset.id, borrowerId: borrower.id, checkedOutById: custodian.id, checkedOutAt: time, dueAt: new Date('2026-03-08T00:00:00Z') } });
+        records.push({ asset, loan });
+      }
+      const other = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'e2e-borrower-b@example.test' } });
+      const competitor = await db.borrowRequest.create({ data: { borrowerId: other.id, assetId: records[0].asset.id } });
+      const c = await newPage(), a = await newPage();
+      try {
+        await login(c.page, 'custodian@example.test', 'Demo Custodian');
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        const catalog = c.page.getByRole('heading', { name: 'Equipment Catalog' }).locator('..');
+        await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-OK' })).toContainText(/Availability:\s*Unavailable/);
+        for (const { asset, loan } of records) {
+          const row = c.page.locator('li').filter({ hasText: loan.id });
+          await row.getByRole('button', { name: 'Return', exact: true }).click();
+          const response = c.page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/custodian/loans/${loan.id}/return` && r.request().method() === 'POST');
+          await row.getByRole('button', { name: 'Confirm return' }).click();
+          expect((await response).status()).toBe(200);
+          await expect(row).toHaveCount(0);
+          const saved = await db.loan.findUniqueOrThrow({ where: { id: loan.id } });
+          expect(saved.returnedAt).not.toBeNull(); expect(saved.returnedById).toBe(custodian.id);
+          expect((await db.asset.findUniqueOrThrow({ where: { id: asset.id } })).serviceability).toBe(asset.serviceability);
+          const view = await route(c.page, `/assets/${asset.id}`);
+          expect(view.body.data.available).toBe(asset.serviceability === 'SERVICEABLE');
+          const retry = await c.page.evaluate(async id => {
+            const me = await (await fetch('/api/v1/auth/me')).json();
+            return (await fetch(`/api/v1/custodian/loans/${id}/return`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: '{}' })).status;
+          }, loan.id);
+          expect(retry).toBe(409);
+        }
+        await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-OK' })).toContainText(/Availability:\s*Available/);
+        await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-MAINT' })).toContainText(/Availability:\s*Unavailable/);
+        expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: competitor.id } })).status).toBe('PENDING');
+        await a.page.reload();
+        expect((await route(a.page, '/me/loans')).body.data.items.some(item => records.some(record => record.loan.id === item.id))).toBe(false);
+        const history = await route(a.page, '/me/loan-history');
+        for (const record of records) expect(history.body.data.items.some(item => item.id === record.loan.id)).toBe(true);
+      } finally { await c.context.close(); await a.context.close(); }
+    });
+
+    await test('B-08', async () => {
+      const c = await newPage();
+      try {
+        await login(c.page, 'custodian@example.test', 'Demo Custodian');
+        await c.page.getByRole('button', { name: 'Manage Inventory' }).click();
+        const modelForm = c.page.getByRole('form', { name: 'Create Model' });
+        const assetForm = c.page.getByRole('form', { name: 'Register Asset' });
+        await modelForm.getByRole('button', { name: 'Create Model' }).click();
+        await expect(modelForm.getByText(/Model name must contain/)).toBeVisible();
+        await modelForm.getByLabel('Model name').fill('E2E B08 Model');
+        await modelForm.getByLabel('Category').fill('E2E B08');
+        await modelForm.getByRole('button', { name: 'Create Model' }).click();
+        await expect(assetForm.getByRole('option', { name: 'E2E B08 Model (E2E B08)' })).toHaveCount(1);
+        const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E B08 Model', category: 'E2E B08' } });
+        await assetForm.getByLabel('Equipment Model').selectOption(model.id);
+        await assetForm.getByLabel('Asset code').fill('E2E-B08-ASSET');
+        await assetForm.getByRole('button', { name: 'Register Asset' }).click();
+        await expect(c.page.getByRole('button', { name: 'Edit Asset E2E-B08-ASSET' })).toBeVisible();
+        const asset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-B08-ASSET' } });
+        expect(asset.equipmentModelId).toBe(model.id);
+        await expect(c.page.getByRole('heading', { name: 'Equipment Catalog' }).locator('..').locator('li').filter({ hasText: 'E2E-B08-ASSET' })).toHaveCount(1);
+        await assetForm.getByLabel('Equipment Model').selectOption(model.id);
+        await assetForm.getByLabel('Asset code').fill('E2E-B08-ASSET');
+        const duplicate = c.page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/assets' && r.request().method() === 'POST');
+        await assetForm.getByRole('button', { name: 'Register Asset' }).click();
+        expect((await duplicate).status()).toBe(409);
+        await expect(assetForm.getByLabel('Asset code')).toHaveValue('E2E-B08-ASSET');
+        await c.page.getByRole('button', { name: 'Edit Asset E2E-B08-ASSET' }).click();
+        const edit = c.page.getByRole('form', { name: 'Edit Asset' });
+        await expect(edit).toContainText('Immutable Asset code: E2E-B08-ASSET');
+        await expect(edit.getByLabel('Asset code')).toHaveCount(0);
+        await edit.getByLabel('Serviceability').selectOption('MAINTENANCE');
+        await edit.getByRole('button', { name: 'Save Asset' }).click();
+        await expect.poll(async () => (await db.asset.findUniqueOrThrow({ where: { id: asset.id } })).serviceability).toBe('MAINTENANCE');
+        await expect(edit).toHaveCount(0);
+        await c.page.getByRole('button', { name: 'Edit Model E2E B08 Model', exact: true }).click();
+        const editModel = c.page.getByRole('form', { name: 'Edit Model' });
+        await editModel.getByLabel('Description (optional on creation)').fill('E2E updated description');
+        await editModel.getByRole('button', { name: 'Save Model' }).click();
+        await expect.poll(async () => (await db.equipmentModel.findUniqueOrThrow({ where: { id: model.id } })).description).toBe('E2E updated description');
+        await expect(editModel).toHaveCount(0);
+        await c.page.getByRole('button', { name: 'Edit Asset E2E-RETURNED', exact: true }).click();
+        const historical = c.page.getByRole('form', { name: 'Edit Asset' });
+        await historical.getByLabel('Equipment Model').selectOption(model.id);
+        const reassign = c.page.waitForResponse(r => /\/api\/v1\/assets\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
+        await historical.getByRole('button', { name: 'Save Asset' }).click();
+        expect((await reassign).status()).toBe(409);
+        const existing = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-RETURNED' } });
+        expect(existing.equipmentModelId).not.toBe(model.id);
+        await c.page.getByRole('button', { name: 'Retire E2E-ACTIVE', exact: true }).click();
+        const retireConflict = c.page.waitForResponse(r => /\/api\/v1\/assets\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
+        await c.page.getByRole('button', { name: 'Confirm retirement' }).click();
+        expect((await retireConflict).status()).toBe(409);
+        const activeAsset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-ACTIVE' } });
+        const active = await db.loan.findFirstOrThrow({ where: { assetId: activeAsset.id, returnedAt: null } });
+        const loanRow = c.page.locator('li').filter({ hasText: active.id });
+        await loanRow.getByRole('button', { name: 'Return', exact: true }).click();
+        await loanRow.getByRole('button', { name: 'Confirm return' }).click();
+        await expect(loanRow).toHaveCount(0);
+        await c.page.getByRole('button', { name: 'Refresh Inventory' }).click();
+        await c.page.getByRole('button', { name: 'Retire E2E-ACTIVE', exact: true }).click();
+        await c.page.getByRole('button', { name: 'Confirm retirement' }).click();
+        await expect.poll(async () => (await db.asset.findUniqueOrThrow({ where: { id: activeAsset.id } })).serviceability).toBe('RETIRED');
+        expect((await db.loan.findUniqueOrThrow({ where: { id: active.id } })).returnedAt).not.toBeNull();
+      } finally { await c.context.close(); }
+    });
+
+    await test('B-09', async () => {
+      await verifyOwners();
+      const bUser = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'e2e-borrower-b@example.test' } });
+      const custodianUser = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'custodian@example.test' } });
+      const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E Fixture Model', category: 'E2E' } });
+      const asset = await db.asset.create({ data: { equipmentModelId: model.id, assetCode: 'E2E-RETURNED-RECORDED' } });
+      const checkedOutAt = new Date('2026-02-01T00:00:00Z');
+      const request = await db.borrowRequest.create({ data: { borrowerId: bUser.id, assetId: asset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+      const recorded = await db.loan.create({ data: { borrowRequestId: request.id, borrowerId: bUser.id, assetId: asset.id, checkedOutById: custodianUser.id, checkedOutAt, dueAt: new Date('2026-02-08T00:00:00Z'), returnedAt: new Date('2026-02-07T00:00:00Z'), returnedById: custodianUser.id } });
+      const emptyEmail = `e2e-empty-${randomUUID()}@example.test`;
+      await db.user.create({ data: { normalizedEmail: emptyEmail, displayName: 'E2E Empty Borrower', role: 'BORROWER', passwordHash: await hash(password) } });
+      const a = await newPage(), b = await newPage(), custodian = await newPage(), empty = await newPage();
+      try {
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        await login(b.page, 'e2e-borrower-b@example.test', 'E2E Borrower B');
+        await login(custodian.page, 'custodian@example.test', 'Demo Custodian');
+        await login(empty.page, emptyEmail, 'E2E Empty Borrower');
+        const ah = await route(a.page, '/me/loan-history');
+        const bh = await route(b.page, '/me/loan-history');
+        const ch = await route(custodian.page, '/custodian/loan-history');
+        expect(ah.status).toBe(200); expect(bh.status).toBe(200); expect(ch.status).toBe(200);
+        expect(ah.body.data.items.some(item => item.asset.assetCode === 'E2E-RETURNED')).toBe(false);
+        const returned = bh.body.data.items.find(item => item.asset.assetCode === 'E2E-RETURNED');
+        expect(bh.body.data.items.map(item => item.id)).toEqual([recorded.id, returned.id]);
+        expect(returned.returnedBy).toBeNull(); expect(returned.returnedLate).toBe(true);
+        expect(returned.borrower).toBeUndefined();
+        expect(returned.checkedOutBy.displayName).toBe('Demo Custodian');
+        expect(returned.borrowRequestId).toBeTruthy(); expect(returned.asset.id).toBeTruthy();
+        expect(returned.checkedOutAt).toBe('2026-01-01T00:00:00.000Z');
+        expect(returned.dueAt).toBe('2026-01-08T00:00:00.000Z');
+        expect(returned.returnedAt).toBe('2026-01-09T00:00:00.000Z');
+        expect(bh.body.data.items[0].returnedBy.displayName).toBe('Demo Custodian');
+        expect(bh.body.data.items[0].returnedLate).toBe(false);
+        expect(ch.body.data.items.find(item => item.id === returned.id).borrower.id).toBe(bUser.id);
+        expect((await route(b.page, '/me/loan-history?invalid=1')).status).toBe(400);
+        expect((await route(b.page, `/me/loans/${returned.id}`)).status).toBe(404);
+        await b.page.getByRole('button', { name: 'Completed History' }).click();
+        await expect(b.page.getByRole('table', { name: 'Completed History' })).toContainText('E2E-RETURNED');
+        await expect(b.page.getByRole('table', { name: 'Completed History' })).toContainText('Return Custodian not recorded');
+        await custodian.page.getByRole('button', { name: 'Completed History' }).click();
+        await expect(custodian.page.getByRole('table', { name: 'Completed History' })).toContainText('E2E-RETURNED');
+        await expect(custodian.page.getByRole('table', { name: 'Completed History' })).toContainText('Return Custodian not recorded');
+        await empty.page.route('**/api/v1/me/loan-history', route => route.abort());
+        await empty.page.getByRole('button', { name: 'Completed History' }).click();
+        await expect(empty.page.getByRole('button', { name: 'Retry history' })).toBeVisible();
+        await empty.page.unroute('**/api/v1/me/loan-history');
+        await empty.page.getByRole('button', { name: 'Retry history' }).click();
+        await expect(empty.page.getByText('No completed Loans.')).toBeVisible();
+      } finally { await a.context.close(); await b.context.close(); await custodian.context.close(); await empty.context.close(); }
+    });
+
+    await test('B-10', async () => {
+      await verifyOwners();
+      const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E Fixture Model', category: 'E2E' } });
+      const asset = await db.asset.create({ data: { equipmentModelId: model.id, assetCode: 'E2E-B10' } });
+      const a = await newPage();
+      try {
+        await login(a.page, 'borrower@example.test', 'Demo Borrower');
+        await expect(a.page.getByRole('button', { name: 'Refresh Equipment' })).toBeEnabled();
+        await a.page.route('**/api/v1/assets', route => route.abort());
+        await a.page.getByRole('button', { name: 'Refresh Equipment' }).click();
+        await expect(a.page.getByRole('button', { name: 'Retry catalog' })).toBeVisible();
+        await a.page.unroute('**/api/v1/assets');
+        await a.page.getByRole('button', { name: 'Retry catalog' }).click();
+        await expect(a.page.getByRole('button', { name: 'Request E2E-B10' })).toBeVisible();
+        await a.page.getByRole('button', { name: 'Request E2E-B10' }).click();
+        let writes = 0, serverStatus;
+        await a.page.route('**/api/v1/borrow-requests', async route => {
+          if (route.request().method() !== 'POST') return route.continue();
+          writes++;
+          const response = await route.fetch();
+          serverStatus = response.status();
+          await route.abort();
+        });
+        await a.page.getByRole('button', { name: 'Submit request' }).click();
+        await expect(a.page.getByRole('alert')).toContainText('outcome could not be confirmed');
+        expect(serverStatus).toBe(201);
+        expect(writes).toBe(1);
+        await expect(a.page.getByRole('button', { name: 'Submit request' })).toBeDisabled();
+        expect(await db.borrowRequest.count({ where: { assetId: asset.id, status: 'PENDING' } })).toBe(1);
+        await a.page.unroute('**/api/v1/borrow-requests');
+        await a.page.getByRole('button', { name: 'My Requests' }).click();
+        await expect(a.page.getByRole('button', { name: /E2E-B10/ })).toBeVisible();
+        expect(writes).toBe(1);
+      } finally { await a.context.close(); }
+    });
+
+    await test('B-11', async () => {
+      await verifyOwners();
+      const longName = `LONG ${'M'.repeat(115)}`;
+      const longCode = `LONG-${'X'.repeat(123)}`;
+      const longModel = await db.equipmentModel.create({ data: { name: longName, category: 'E2E-LONG' } });
+      await db.asset.create({ data: { equipmentModelId: longModel.id, assetCode: longCode } });
+      const borrower = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
+      const custodian = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'custodian@example.test' } });
+      const activeAsset = await db.asset.create({ data: { equipmentModelId: longModel.id, assetCode: 'E2E-B11-ACTIVE' } });
+      const checkedOutAt = new Date('2026-01-01T00:00:00Z');
+      const request = await db.borrowRequest.create({ data: { borrowerId: borrower.id, assetId: activeAsset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
+      await db.loan.create({ data: { borrowRequestId: request.id, borrowerId: borrower.id, assetId: activeAsset.id, checkedOutById: custodian.id, checkedOutAt, dueAt: new Date('2026-01-08T00:00:00Z') } });
+      await mkdir('.playwright-private/baseline-screenshots', { recursive: true });
+      for (const width of [1280, 360, 768]) {
+        const context = await newContext({ width, height: 900 });
+        const page = await context.newPage();
+        const check = async name => {
+          const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+          expect(dimensions.width, `${name} at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+          await page.screenshot({ path: `.playwright-private/baseline-screenshots/${name}-${width}.png` });
+        };
+        const checkHistoryScroll = async () => {
+          const scroll = page.getByRole('region', { name: 'Scroll completed history' });
+          await expect(scroll).toHaveAttribute('tabindex', '0');
+          const overflow = await scroll.evaluate(element => element.scrollWidth > element.clientWidth);
+          if (overflow) {
+            await scroll.focus();
+            await page.keyboard.press('ArrowRight');
+            await expect.poll(() => scroll.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+          }
+        };
+        try {
+          await page.goto(origin);
+          await expect(page.getByLabel('Email')).toBeVisible();
+          await page.keyboard.press('Tab');
+          await expect(page.locator(':focus-visible')).toHaveCount(1);
+          await check('auth');
+          await login(page, 'borrower@example.test', 'Demo Borrower');
+          await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
+          await expect(page.getByRole('button', { name: `Request ${longCode}` })).toBeVisible();
+          await check('borrower-catalog');
+          await page.getByRole('button', { name: `Request ${longCode}` }).click();
+          const submit = page.getByRole('button', { name: 'Submit request' });
+          await submit.scrollIntoViewIfNeeded();
+          const bounds = await submit.boundingBox();
+          expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1).toBe(true);
+          await check('borrower-request');
+          for (const [button, heading, label] of [['My Requests', 'My Requests', 'borrower-requests'], ['My Active Loans', 'My Active Loans', 'borrower-loans'], ['Completed History', 'Completed History', 'borrower-history']]) {
+            await page.getByRole('button', { name: button, exact: true }).click();
+            await page.getByRole('heading', { name: heading, exact: true }).scrollIntoViewIfNeeded();
+            await check(label);
+            if (button === 'Completed History') await checkHistoryScroll();
+            if (button === 'My Requests') {
+              const pending = page.getByRole('region', { name: 'Your borrowing records' }).locator('li').filter({ hasText: 'E2E-PENDING' });
+              const trigger = pending.getByRole('button', { name: 'Cancel request', exact: true });
+              await trigger.click();
+              await expect(page.getByRole('heading', { name: 'Cancel request for E2E-PENDING?' })).toBeFocused();
+              await check('borrower-confirmation');
+              await pending.getByRole('button', { name: 'Keep request' }).click();
+              await expect(trigger).toBeFocused();
+            }
+          }
+          await page.getByRole('button', { name: 'Sign out' }).click();
+          await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+          await login(page, 'custodian@example.test', 'Demo Custodian');
+          await page.getByRole('heading', { name: 'Custodian Workspace' }).scrollIntoViewIfNeeded();
+          await check('custodian-workspace');
+          await page.getByRole('button', { name: 'Manage Inventory' }).click();
+          await page.getByRole('heading', { name: 'Inventory Administration' }).scrollIntoViewIfNeeded();
+          await check('custodian-inventory');
+          const modelForm = page.getByRole('form', { name: 'Create Model' });
+          await modelForm.getByRole('button', { name: 'Create Model' }).click();
+          await expect(modelForm.getByLabel('Model name')).toHaveAttribute('aria-invalid', 'true');
+          await expect(modelForm.getByText(/Model name must contain/)).toBeVisible();
+          await check('custodian-validation');
+          const loan = page.getByRole('region', { name: 'Active Loans' }).locator('li').filter({ hasText: 'E2E-B11-ACTIVE' });
+          const returnTrigger = loan.getByRole('button', { name: 'Return', exact: true });
+          await returnTrigger.click();
+          await expect(loan.getByRole('button', { name: 'Confirm return' })).toBeFocused();
+          await check('custodian-confirmation');
+          await loan.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await expect(returnTrigger).toBeFocused();
+          await page.getByRole('button', { name: 'Completed History' }).click();
+          await page.getByRole('heading', { name: 'Completed History' }).scrollIntoViewIfNeeded();
+          await check('custodian-history');
+          await checkHistoryScroll();
+        } finally { await context.close(); }
+      }
+    });
+  } finally { await browser.close(); }
+  return results;
+}

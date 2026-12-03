@@ -1,5 +1,5 @@
 import { createApp, finishApp, mountFrontend } from './app.ts';
-import { readEnv } from './config/env.ts';
+import { e2eListenHost, readEnv } from './config/env.ts';
 import { PrismaAuthStore, type PrismaAuthDatabase } from './modules/auth/auth.store.ts';
 import type { PrismaClient as GeneratedPrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +31,13 @@ async function main() {
   mountCustodianRoutes(auth, new PrismaCustodianStore(prisma as GeneratedPrismaClient));
   mountInventoryRoutes(auth, new PrismaInventoryStore(prisma as GeneratedPrismaClient));
   mountFrontend(auth.app, fileURLToPath(new URL('../../frontend/dist/', import.meta.url)));
-  const server = finishApp(auth.app).listen(env.PORT, () => console.info(`BorrowBase listening on port ${env.PORT}`));
+  // The E2E harness needs a loopback-only listener; production binding is unchanged.
+  const app = finishApp(auth.app);
+  const onListen = () => console.info(`BorrowBase listening on port ${env.PORT}`);
+  const host = e2eListenHost(env.NODE_ENV, process.env.BORROWBASE_E2E_LOOPBACK);
+  const server = host
+    ? app.listen(env.PORT, host, onListen)
+    : app.listen(env.PORT, onListen);
   const stop = createShutdown(server, () => db.$disconnect());
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }

@@ -327,6 +327,34 @@ jobs:
       - name: Build production image for linux/amd64
         run: docker buildx build --platform linux/amd64 --load -t borrowbase-pr-ci:${GITHUB_SHA} .
 
+  browser-baseline:
+    name: Playwright Chromium baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: npm
+
+      - name: Install locked workspaces
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
+
+      - name: Verify browser safety and listener guards
+        run: node --test scripts/postgres-safety.test.mjs scripts/e2e/safety.test.mjs scripts/e2e/listeners.test.mjs
+
+      - name: Install bundled Chromium and Linux dependencies
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Run guarded real-stack browser baseline
+        run: npm run test:e2e:baseline
+
   ci-evidence:
     name: CI evidence summary
     if: ${{ always() }}
@@ -336,6 +364,7 @@ jobs:
       - unit-api-ui
       - postgres-integration
       - docker-build
+      - browser-baseline
 
     runs-on: ubuntu-latest
     permissions: {}
@@ -345,6 +374,7 @@ jobs:
       UNIT_API_UI_RESULT: ${{ needs.unit-api-ui.result }}
       POSTGRES_RESULT: ${{ needs.postgres-integration.result }}
       DOCKER_RESULT: ${{ needs.docker-build.result }}
+      BROWSER_RESULT: ${{ needs.browser-baseline.result }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
     steps:
@@ -363,6 +393,7 @@ jobs:
             echo "| Unit, API and UI tests | $UNIT_API_UI_RESULT |"
             echo "| PostgreSQL integration tests | $POSTGRES_RESULT |"
             echo "| Docker build | $DOCKER_RESULT |"
+            echo "| Playwright Chromium baseline | $BROWSER_RESULT |"
             echo
             echo "Vitest counts, assertion failures, migration output, and Docker build logs are retained in the corresponding job logs."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -370,7 +401,7 @@ jobs:
       - name: Enforce required CI results
         shell: bash
         run: |
-          for result in "$BUILD_RESULT" "$UNIT_API_UI_RESULT" "$POSTGRES_RESULT" "$DOCKER_RESULT"; do
+          for result in "$BUILD_RESULT" "$UNIT_API_UI_RESULT" "$POSTGRES_RESULT" "$DOCKER_RESULT" "$BROWSER_RESULT"; do
             if [[ "$result" != "success" ]]; then
               echo "::error::A required CI check did not succeed: $result"
               exit 1
