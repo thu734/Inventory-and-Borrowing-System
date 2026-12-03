@@ -1,0 +1,8 @@
+# F-10 contract decisions for teammate review
+
+Historical review note: both proposals were subsequently approved by the teammate decisions supplied for WP-03 finalization. The authoritative refinements and updated STS are in [the F-10 contract](../contracts/F-10-inventory-reporting.md); approval does not claim implementation or verification.
+
+1. **Category ordering.** Current code groups exact stored values and orders categories using the database's default ascending collation; F-10 does not specify case or Unicode ordering. Propose PostgreSQL `COLLATE "C"` on the stored category string, grouping exact stored values without case folding or normalization. This makes the order independent of database locale and keeps distinct stored categories distinct. Impact: mixed-case and non-ASCII ordering may change; tests should cover those cases and review should confirm that deterministic byte order is acceptable to users.
+2. **Active Loan with null due date.** F-06 repairs old nulls and its enabled writer trigger fills new ones, but the column remains nullable. The current F-10 less-than comparison excludes a null due date from overdue. Propose returning a sanitized 500/503 without report data when any active Loan has null `dueAt`, with no repair or mutation in the report. This avoids presenting an undercount and aligns with existing active-Loan reads that reject missing dates. Impact: a data-integrity fault makes the whole report temporarily unavailable and needs investigation; it does not alter the schema or valid-data behavior.
+
+The proposal wording above is preserved as review history; consult the approved refinements in the contract for current requirements.

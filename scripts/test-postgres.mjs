@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { assertOwnedContainer, assertLocalDockerEndpoint } from './postgres-safety.mjs';
 
 // This runner never accepts a database, container, port, or origin from its caller.
-const prohibited = /^(DATABASE_URL|DIRECT_URL|SYS01_TEST_DATABASE|F06_TEST_CONTAINER|APP_ORIGIN|PG[A-Z_]+|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH)$/i;
+const prohibited = /^(DATABASE_URL|DIRECT_URL|SYS01_TEST_DATABASE|F06_TEST_CONTAINER|F10_OWNED_.*|APP_ORIGIN|PG[A-Z_]+|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH)$/i;
 const inherited = Object.keys(process.env).filter(key => prohibited.test(key));
 if (inherited.length) throw new Error(`Refusing inherited connection overrides: ${inherited.join(', ')}`);
 if (process.argv.length !== 2) throw new Error('This runner accepts no arguments or external resource overrides');
@@ -84,6 +84,8 @@ try {
     ['f05', 'backend/tests/f05.postgres.test.ts'], ['f06_checkout', 'backend/tests/f06.checkout.postgres.test.ts'],
     ['f06_loans', 'backend/tests/f06.loans.postgres.test.ts'], ['f07', 'backend/tests/f07.postgres.test.ts'],
     ['foundation', 'prisma/tests/foundation.test.ts'], ['seed', 'prisma/seed-tests/seed.postgres.test.ts'],
+    ['f10', 'backend/tests/f10.postgres.test.ts'],
+    ['f10_fault', 'backend/tests/f10.fault.postgres.test.ts'],
   ];
   for (const [suite, test] of suites) {
     checkInterrupted();
@@ -96,7 +98,7 @@ try {
     if (identity !== `${db}|postgres`) throw new Error('Database identity mismatch');
     const port = suite === 'f05' ? forwardPort : pgPort;
     const url = `postgresql://postgres:${secret}@127.0.0.1:${port}/${db}?schema=public`;
-    const env = { ...baseEnv, DATABASE_URL: url };
+    const env = { ...baseEnv, DATABASE_URL: url, ...(suite === 'f10_fault' ? { F10_OWNED_CONTAINER: id, F10_OWNED_NONCE: nonce } : {}) };
     console.log(`\nWP-01 suite ${suite}: owned container ${id.slice(0, 12)}, database ${db}`);
     await node(['node_modules/prisma/build/index.js', 'migrate', 'deploy'], env);
     if (suite === 'auth') await node(['node_modules/tsx/dist/cli.mjs', 'prisma/seed.ts'], env);

@@ -62,6 +62,10 @@ export function mountCustodianRoutes(
     ).user.id;
   }
 
+  auth.app.get(`${base}/reports/inventory`, ...guards, noQuery, async (_req, res, next) => {
+    try { res.json({ data: await store.inventoryReport() }); } catch (error) { next(error); }
+  });
+
   // GET /api/v1/custodian/borrow-requests
   auth.app.get(
     `${base}/borrow-requests`,
