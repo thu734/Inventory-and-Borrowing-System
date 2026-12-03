@@ -84,6 +84,7 @@ try {
     ['f05', 'backend/tests/f05.postgres.test.ts'], ['f06_checkout', 'backend/tests/f06.checkout.postgres.test.ts'],
     ['f06_loans', 'backend/tests/f06.loans.postgres.test.ts'], ['f07', 'backend/tests/f07.postgres.test.ts'],
     ['foundation', 'prisma/tests/foundation.test.ts'], ['seed', 'prisma/seed-tests/seed.postgres.test.ts'],
+    ['f10', 'backend/tests/f10.postgres.test.ts'],
   ];
   for (const [suite, test] of suites) {
     checkInterrupted();

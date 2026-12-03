@@ -48,6 +48,7 @@ export interface CheckoutLoanDTO extends CustodianLoanDTO {
 }
 
 export interface CustodianStore {
+  inventoryReport(): Promise<{ totalAssets: number; byCategory: { category: string; count: number }[]; byServiceability: { SERVICEABLE: number; MAINTENANCE: number; RETIRED: number }; availableAssets: number; activeLoans: number; overdueLoans: number }>;
   returnLoan(loanId: string, custodianId: string): Promise<ReturnedLoanDTO>;
 
   requests(
@@ -173,6 +174,26 @@ function loanDTO(row: LoanRow): CustodianLoanDTO {
 }
 
 export class PrismaCustodianStore implements CustodianStore {
+  async inventoryReport() {
+    const now = new Date();
+    return this.db.$transaction(async tx => {
+      const models = await tx.equipmentModel.findMany({ select: { category: true, assets: { select: { serviceability: true, loans: { where: { returnedAt: null }, select: { id: true } } } } } });
+      const orderedCategories = await tx.$queryRaw<{ category: string }[]>`SELECT DISTINCT m."category" COLLATE "C" AS category FROM "EquipmentModel" m JOIN "Asset" a ON a."equipmentModelId" = m."id" ORDER BY category`;
+      if (await tx.loan.count({ where: { returnedAt: null, dueAt: null } }) > 0) throw new Error('Active Loan is missing its due date.');
+      const byServiceability = { SERVICEABLE: 0, MAINTENANCE: 0, RETIRED: 0 };
+      const categories = new Map<string, number>();
+      let totalAssets = 0, availableAssets = 0;
+      for (const model of models) for (const asset of model.assets) {
+        totalAssets++;
+        byServiceability[asset.serviceability]++;
+        categories.set(model.category, (categories.get(model.category) ?? 0) + 1);
+        if (asset.serviceability === 'SERVICEABLE' && asset.loans.length === 0) availableAssets++;
+      }
+      const activeLoans = await tx.loan.count({ where: { returnedAt: null } });
+      const overdueLoans = await tx.loan.count({ where: { returnedAt: null, dueAt: { lt: now } } });
+      return { totalAssets, byCategory: orderedCategories.map(({ category }) => ({ category, count: categories.get(category)! })), byServiceability, availableAssets, activeLoans, overdueLoans };
+    }, { isolationLevel: 'RepeatableRead' });
+  }
   private readonly db: PrismaClient;
 
   constructor(db: PrismaClient) {

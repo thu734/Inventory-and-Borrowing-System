@@ -16,6 +16,13 @@ Route: `GET /api/v1/custodian/reports/inventory`. Reuse F-01 authentication and 
 
 Performance contract (new selection, 28 November 2026): use SRS NFR-05’s isolated local PostgreSQL fixture of 100 Assets and 500 Loans, including all serviceability states, 20 active Loans on distinct Assets (10 overdue) and 480 returned Loans. Measure authenticated `GET /api/v1/custodian/reports/inventory` with two concurrent readers, 10 warm-up requests followed by 100 measured requests total. Time each complete HTTP request through JSON-body receipt, excluding login/setup; sorted observation 95 of 100 (nearest-rank p95) must be ≤1,000 ms with zero unexpected errors and correct counts. Record hardware, runtime/database versions, fixture, individual timings and all failures. Existing Node HTTP timing, Vitest/Supertest and disposable PostgreSQL infrastructure can support a future harness; no performance harness or result is claimed here. This is a local course-project target, not a production SLA.
 
+### Approved teammate refinements
+
+The teammate decisions supplied for WP-03 finalization approve these refinements; they do not retroactively change the historical PR #73 scope or claim implementation or execution:
+
+- Sort F-10 report categories in PostgreSQL using `COLLATE "C"`, retaining and grouping exact stored category values. This applies only to F-10 reporting; do not change database-wide collation or existing category/filter semantics.
+- Within the same Repeatable Read transaction as the report aggregates, treat any active Loan (`returnedAt IS NULL`) with `dueAt IS NULL` as a data-integrity error. Return a sanitized HTTP 500 without report data or automatic repair. A returned Loan with a null due date does not trigger this active-Loan check. No schema changes are required.
+
 ## Acceptance criteria and STS
 
 | AC | Expected result | STS |
@@ -29,9 +36,9 @@ Performance contract (new selection, 28 November 2026): use SRS NFR-05’s isola
 
 | Test ID | Level | Inputs | Expected outcome |
 |---|---|---|---|
-| TEST-F10-01 | API/PostgreSQL | Categorized Assets/serviceability and empty inventory | Defined response shape, category ordering and zero serviceability/totals match persistence |
-| TEST-F10-02 | PostgreSQL | Active/returned/overdue Loans | Counts reconcile; overdue is active subset |
-| TEST-F10-03 | API/security | Borrower/anonymous/Custodian and query-bearing request | 403/401/200 respectively; query parameters return 400; no writes |
+| TEST-F10-01 | API/PostgreSQL | Categorized Assets/serviceability, empty inventory, uppercase, lowercase and non-ASCII categories | Defined response shape, exact stored values and PostgreSQL `COLLATE "C"` ascending category ordering; zero serviceability/totals match persistence |
+| TEST-F10-02 | PostgreSQL | Active/returned/overdue Loans; null due dates on active and returned Loans | Counts reconcile; overdue is an active subset; invalid active null due date fails inside the report snapshot; returned null due date does not trigger that check |
+| TEST-F10-03 | API/security | Borrower/anonymous/Custodian, query-bearing request and invalid active due date | 403/401/200 respectively; query parameters return 400; active null due date returns sanitized 500 without report data; persisted domain fields are unchanged and no repair occurs |
 | TEST-F10-04 | PostgreSQL | Concurrent state changes | One internally consistent snapshot |
 | TEST-F10-05 | UI | Loading/empty/database failure | Clear recoverable states |
 | TEST-F10-06 | Performance | 100 Assets/500 Loans, 20 active/10 overdue, two readers, 10 warm-ups, 100 measured HTTP requests | Nearest-rank p95 ≤1,000 ms; zero unexpected errors; counts correct; record environment, timings and failures. NOT EXECUTED |
