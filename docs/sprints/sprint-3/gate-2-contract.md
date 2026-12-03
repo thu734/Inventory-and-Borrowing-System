@@ -266,7 +266,7 @@ If baseline is not stable by 6 December or F-10 is not integrated by 9 December,
 | D QA/DoD20 | Final regression/browser/NFR, independent UAT/retests, defects/debt, Docker/setup/migration/seed and final deployment/restart evidence | WP01/02/07/08; both/external testers |
 | E Video10 | <=4m actual final deployed program, both presenting together, important rule and failure, version/YouTube access/timestamps | WP08; both |
 
-Official source: `/Users/thuthuwai/Downloads/software engineering/group_project_spec_files/project_final_delivery_v1.pdf` (Parts A–E and submission requirements). Its page2 permits at most10 minutes but PartE says maximum4; the user directs the stricter four-minute plan unless clarified. Group Theme2 and approved SRS define scope; TokTickIT Labs1–4 define engineering examples only. Prior report contents remain unverified until supplied.
+Sprint 3 follows the Final Project Delivery specification (Parts A–E), the Theme 2 Group Project Specifications and the approved BorrowBase engineering contracts. TokTickIT Labs 1–4 serve as engineering methodology references.
 
 ## 8. Review decisions and stopping gate
 
