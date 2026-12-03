@@ -15,11 +15,14 @@
     "db:seed": "prisma db seed",
     "test:db": "npm run test:db:foundation && npm run test:db:f06",
     "test:postgres": "node scripts/test-postgres.mjs",
+    "test:e2e:smoke": "node scripts/e2e/startup-probe.mjs --smoke",
+    "test:e2e:baseline": "node scripts/e2e/startup-probe.mjs --baseline",
     "test:db:foundation": "vitest run prisma/tests/foundation.test.ts",
     "test:db:f06": "node --test prisma/tests/f06-migration.test.cjs prisma/tests/f06-rollout.test.cjs"
   },
   "prisma": {"seed": "tsx prisma/seed.ts"},
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "concurrently": "^9.2.1",
     "prisma": "^6.19.0",
     "tsx": "^4.20.6",

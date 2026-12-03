@@ -42,6 +42,7 @@
 .equipment-item h3 {
   color: #1e1b4b;
   margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .equipment-item p {
@@ -51,6 +52,7 @@
 
 .equipment-item button {
   margin-right: 0.4rem;
+  overflow-wrap: anywhere;
 }
 
 .equipment-detail {
@@ -59,4 +61,5 @@
   border-radius: 0.85rem;
   background: #fff;
   margin-top: 1rem;
+  overflow-wrap: anywhere;
 }

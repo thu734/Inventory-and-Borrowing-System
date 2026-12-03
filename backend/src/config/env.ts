@@ -1,4 +1,7 @@
 import { z } from 'zod';
+export function e2eListenHost(nodeEnv: string, flag: string | undefined): '127.0.0.1' | undefined {
+  return nodeEnv === 'test' && flag === 'true' ? '127.0.0.1' : undefined;
+}
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),

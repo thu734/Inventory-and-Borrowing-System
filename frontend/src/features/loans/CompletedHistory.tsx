@@ -30,13 +30,13 @@ export function CompletedHistory({ role, refreshVersion = 0 }: { role: 'BORROWER
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [role, refreshVersion, attempt]);
-  return <section aria-label="Completed Loan history">
+  return <section aria-label="Completed Loan history" style={{ minWidth: 0 }}>
     <h3>Completed History</h3>
     <button type="button" onClick={() => setAttempt(value => value + 1)}>Refresh history</button>
     {loading && <p role="status" aria-label="History loading">Loading completed history…</p>}
     {error && <div><p role="alert">{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Retry history</button></div>}
     {!loading && !error && (items.length === 0 ? <p>No completed Loans.</p> :
-      <div style={{ overflowX: 'auto' }}><table aria-label="Completed History">
+      <div role="region" aria-label="Scroll completed history" tabIndex={0} style={{ overflowX: 'auto' }}><table aria-label="Completed History">
         <thead><tr><th scope="col">Loan ID</th><th scope="col">Request ID</th><th scope="col">Asset ID</th><th scope="col">Asset code</th><th scope="col">Model</th><th scope="col">Category</th>
           {role === 'CUSTODIAN' && <th scope="col">Borrower</th>}
           <th scope="col">Checked out (Bangkok time)</th><th scope="col">Due (Bangkok time)</th>

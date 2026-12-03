@@ -7,5 +7,6 @@ coverage/
 !.env.docker.example
 playwright-report/
 test-results/
+.playwright-private/
 *.tsbuildinfo
 .DS_Store

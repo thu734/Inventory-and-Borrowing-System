@@ -137,6 +137,12 @@ npm run build
 
 ### Isolated PostgreSQL tests
 
+WP-02 startup-only safety probe (not a browser test or full E2E runner): `node scripts/e2e/startup-probe.mjs --probe`. It creates a labeled disposable PostgreSQL container, starts the API with `NODE_ENV=test`, `BORROWBASE_E2E_LOOPBACK=true`, and `PORT=3000`, and starts Vite with `node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort` from `frontend/`. It verifies each loopback listener's PID before HTTP readiness and removes only its own children and container. `--fail-after-ready` exercises the failure path; `--hold` waits for Ctrl+C to exercise interruption. It uses an empty disposable database and does not run migrations, seed, fixtures, or browser tests. Run `node --test scripts/e2e/safety.test.mjs scripts/e2e/listeners.test.mjs` for refusal and listener checks. Unsupported OS ownership checks fail closed.
+
+WP-02 Phase A.2 real-stack smoke: `npm run test:e2e:smoke`. Install the locked dependencies and Playwright Chromium first (`npm ci`, `npm run db:generate`, `npx --no-install playwright install chromium`). The smoke extends the startup probe: it compares database and PostgreSQL system identity over the owned connection before migrations or seed, creates isolated synthetic fixtures, and checks real browser authentication and the database-backed catalog through Vite. It does not implement B-01–B-11. `node scripts/e2e/startup-probe.mjs --fail-after-fixtures` checks cleanup on failure; `--hold-after-smoke` waits for Ctrl+C after the browser closes. These modes create and remove only newly owned resources. Raw browser artifacts, if added later, must remain private under `.playwright-private/`.
+
+The real-browser baseline command is `npm run test:e2e:baseline`. It runs B-01–B-11 sequentially against the same owned-stack lifecycle, with separate browser contexts and scenario-specific fixture data. It exits nonzero on an assertion failure. Traces and screenshots contain sensitive synthetic session material and stay under ignored `.playwright-private/`; do not upload raw traces. Review the [local baseline evidence](docs/sprints/sprint-3/evidence/wp02-browser-baseline.md) for results and limits before using it as release evidence.
+
 WP-01 full guarded reproduction (Node 24.14.x and Docker with the pinned PostgreSQL 16 image required):
 
 ```sh

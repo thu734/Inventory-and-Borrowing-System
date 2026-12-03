@@ -7,3 +7,6 @@ form{display:flex;flex-direction:column;gap:.5rem;margin-top:1.25rem}label{font-
 @media(max-width:600px){.site-header{align-items:flex-start}.department{width:100%;padding-left:3.1rem}.card{padding:1.35rem}main{align-items:start;padding-top:2rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 .signed-in-card {max-width: 70rem;}
+/* Keep long history tables inside their scroll container on narrow screens. */
+main { grid-template-columns: minmax(0, 1fr); }
+.signed-in-card { min-width: 0; }
