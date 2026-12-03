@@ -43,6 +43,8 @@ The teammate decisions supplied for WP-03 finalization approve these refinements
 | TEST-F10-05 | UI | Loading/empty/database failure | Clear recoverable states |
 | TEST-F10-06 | Performance | 100 Assets/500 Loans, 20 active/10 overdue, two readers, 10 warm-ups, 100 measured HTTP requests | Nearest-rank p95 ≤1,000 ms; zero unexpected errors; counts correct; record environment, timings and failures. NOT EXECUTED |
 
+**TEST-F10-03 Option B:** The user reports teammate approval for controlled fault injection in a fresh runner-owned disposable PostgreSQL database. Verify container identity, local endpoint, database/role and PostgreSQL system identity before any writes. In a bounded transaction, disable only `Loan_dueAt_writer_guard`, create the active null-due-date Loan, re-enable that trigger and commit. Verify the persisted row independently, then exercise the real authenticated report and require sanitized 500 without report data or domain writes. Remove test rows, verify trigger restoration and verify a subsequent null-due-date insert is populated by F-06. Restore and clean up in failure paths; never use an arbitrary database URL, disable all triggers or alter replication settings. The earlier query-extension simulation remains separate evidence. Approval is for this isolated test, not for production or permanent schema changes.
+
 ## Definition of Done
 
 Q-04 reporting scope confirmed; selected interface/performance baseline reviewed; contract/SDS/STS reviewed; report scope and snapshot behavior implemented; authorization/reconciliation tests pass; F-01–F-09 regression and release evidence are complete. This contract does not claim current implementation.

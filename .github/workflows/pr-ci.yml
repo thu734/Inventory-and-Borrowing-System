@@ -282,6 +282,9 @@ jobs:
           npm run db:migrate
           npm test -w backend -- tests/f10.postgres.test.ts
 
+      - name: Run owned PostgreSQL fault-injection verification
+        run: env -u PGUSER -u PGPASSWORD npm run test:postgres
+
       - name: Migrate and test PostgreSQL foundation
         env:
           DATABASE_URL: postgresql://${{ env.CI_PG_USER }}:${{ env.CI_PG_PASSWORD }}@127.0.0.1:5432/borrowbase_sys01_foundation_ci?schema=public
