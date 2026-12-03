@@ -102,7 +102,7 @@ npm run db:seed
 
 Adjust the database name and connection URL for your local PostgreSQL role/server. These commands generate Prisma Client, apply committed migrations and seed synthetic records; no database reset is required.
 
-The seed creates `borrower@example.test` and `custodian@example.test`. Sign in with the corresponding password you configured locally. Re-running the seed updates those accounts, their password hashes and the synthetic equipment fixtures; use it only against a development or disposable test database.
+The seed creates `borrower@example.test` and `custodian@example.test`. Sign in with the corresponding password you configured locally. Re-running the seed preserves existing accounts and equipment; use it only against a development or disposable test database.
 
 ## Start the backend and frontend
 
@@ -136,6 +136,19 @@ npm run build
 ```
 
 ### Isolated PostgreSQL tests
+
+WP-01 full guarded reproduction (Node 24.14.x and Docker with the pinned PostgreSQL 16 image required):
+
+```sh
+npm ci
+npm run db:generate
+npm run test:postgres
+node --test scripts/postgres-safety.test.mjs
+```
+
+Run from the repository root without `DATABASE_URL`, `APP_ORIGIN`, PostgreSQL connection variables, Docker host/context overrides, or test-container overrides in the environment. The command refuses overrides, creates unique labelled Docker containers and separate databases, uses loopback-only dynamically allocated ports, runs all PostgreSQL integration, foundation, seed-preservation and F-06 migration/rollout suites, and removes only the exact container IDs whose ownership labels and names it verifies. F-04's existing test requires the fixed database name `borrowbase_sys01_f02_test`; it is created only inside the unique disposable container. The F-05 forwarder preserves the PostgreSQL server-side loopback check. The runner emits the container IDs and database names, never credentials. A failure or a refused cleanup is reported as failure. If interrupted forcibly or Docker becomes unavailable, inspect only the reported owned container IDs and their `org.borrowbase.wp01.owner` labels before any manual cleanup; never remove an unknown or historical container. Review the command output for each suite and cleanup results.
+
+The older manual instructions below are retained for historical context; the guarded runner above is the WP-01 full-suite command.
 
 Database tests are separate from ordinary application startup. Use a dedicated disposable database, never the running application's database or shared data. Both database suites require `SYS01_TEST_DATABASE=true` and a database name equal to `borrowbase_sys01` or beginning with `borrowbase_sys01_`.
 

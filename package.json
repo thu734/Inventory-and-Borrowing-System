@@ -14,6 +14,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "test:db": "npm run test:db:foundation && npm run test:db:f06",
+    "test:postgres": "node scripts/test-postgres.mjs",
     "test:db:foundation": "vitest run prisma/tests/foundation.test.ts",
     "test:db:f06": "node --test prisma/tests/f06-migration.test.cjs prisma/tests/f06-rollout.test.cjs"
   },
