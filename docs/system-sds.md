@@ -179,9 +179,11 @@ The authenticated application shell contains the BorrowBase header, session boot
 | Authentication | `AuthProvider` resolves `/api/v1/auth/me` before protected content is rendered. A 401 triggers session revalidation; protected content stays hidden while the result is pending. |
 | Borrower navigation | Equipment, My Requests, My Loans and History. Requests use the selected physical Asset ID and current server availability. |
 | Custodian navigation | Equipment, Requests, Loans, Inventory and History. Reports navigation is omitted until Issue #108 implements F-10; direct entry remains an unavailable state. |
-| Equipment Catalog | F-02 lists and details physical Assets with serviceability and computed availability; it invokes F-03 through the selected Asset ID. |
+| Equipment Catalog | F-02 presents responsive Asset cards and a dedicated UUID-based detail route. Filters retain draft/applied values across detail navigation; F-03 request review reads current server availability before submission. |
 | Custodian task views | Requests and Loans are distinct views. The existing inventory adapter currently serves Assets and Models; dedicated Inventory Models routing remains deferred to Issue #107. |
 | Later operations | F-05 through F-09 provide returns, due/overdue behavior, inventory administration, filtering and history. F-10 reporting remains unimplemented. |
+
+Borrower request and active-Loan lists present Bangkok timestamps, server states and owned-detail retrieval. Completed history uses readable operational columns/cards with labeled identifier disclosures; the same presentation retains Custodian Borrower attribution and all contracted IDs. Loading, empty and retry states retain their existing access and recovery semantics.
 
 The hash route parser centralizes canonical and legacy links; legacy links are normalized without adding a Back-history entry. Route guards determine which view to present but do not replace backend authorization. Only the current task is exposed to assistive technology. Visited task adapters remain mounted in native hidden containers to preserve drafts and filters; active-state guards suppress inactive reads, and returning to a task revalidates its data.
 

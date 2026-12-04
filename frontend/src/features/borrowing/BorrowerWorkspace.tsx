@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './borrowing.css';
-import { LoanTiming } from '../loans/LoanTiming';
+import { RequestReviewPage } from './RequestReviewPage';
+import { MyRequestsPage, MyLoansPage, OwnRecordDetail, type OwnRecord } from './BorrowerPages';
 import { parseRoute, type Route } from '../../app/routes';
 import { CompletedHistory } from '../loans/CompletedHistory';
 
 export interface SelectedAsset { assetId: string; assetCode?: string; modelName?: string; category?: string; available?: boolean; serviceability?: string }
 interface Asset { id: string; assetCode: string; modelName: string; category: string }
-interface OwnRecord { id: string; asset: Asset; status?: 'PENDING' | 'FULFILLED' | 'CANCELLED'; createdAt?: string; checkedOutAt?: string; dueAt?: string; overdue?: boolean; cancelledAt?: string | null }
+
 type View = { kind: 'home' | 'request' | 'requests' | 'loans' | 'history' | 'request-detail' | 'loan-detail'; id?: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,7 +84,7 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
     const element = target === 'confirmation' ? confirmationHeading.current
       : target === 'trigger' ? cancelTriggers.current.get(triggerId.current ?? '')
       : target === 'status' ? cancellationStatus.current
-      : target === 'refresh' ? refreshRequests.current : route && list ? document.querySelector<HTMLElement>('main h1') : recordsHeading.current;
+      : target === 'refresh' ? refreshRequests.current : route ? document.querySelector<HTMLElement>('main h1') : recordsHeading.current;
     if (element?.isConnected && !(element instanceof HTMLButtonElement && element.disabled)) {
       element.focus();
       focusRequest.current = null;
@@ -202,46 +203,17 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
     </nav>}
     {view.kind === 'history' && <CompletedHistory role="BORROWER" active={active} />}
     {view.kind === 'home' && <p>Select equipment from the catalog when available, or open your own records above.</p>}
-    {view.kind === 'request' && <section aria-labelledby="request-title">
-      <h2 id="request-title">Request selected Asset</h2>
-      {!selected ? <p role="alert">Select a valid Asset from the equipment catalog.</p> : <>
-        <p>{selected.assetCode ?? selected.assetId}{selected.modelName ? ` — ${selected.modelName}` : ''}</p>
-        <p>A PENDING request does not reserve equipment or guarantee checkout.</p>
-        {!selectionReady && !selectionError && <p role="status">Checking current equipment availability…</p>}
-        {selectionError && <div><p role="alert">{selectionError}</p><button type="button" onClick={() => setSelectionAttempt(value => value + 1)}>Retry equipment check</button></div>}
-        {selectionReady && selected.available === false && <p role="alert">This equipment is currently unavailable. Review your requests or return to Equipment.</p>}
-        {saved ? <div role="status"><p>Request saved — {saved.status}</p><button onClick={() => navigate('requests', saved.id)}>View saved request</button></div> :
-          <form onSubmit={e => { e.preventDefault(); void submit(); }} aria-busy={busy}>
-            <button className="primary-button" disabled={busy || uncertain || !selectionReady || (!!route && selected?.assetId !== route.id) || selected.available === false} type="submit">{busy ? 'Submitting…' : 'Submit request'}</button>
-          </form>}
-      </>}
-    </section>}
+    {view.kind === 'request' && <RequestReviewPage asset={selected} ready={selectionReady && (!route || selected?.assetId === route.id)} busy={busy} uncertain={uncertain} saved={!route || selected?.assetId === route.id ? saved : undefined} loadError={selectionError} error={!route || selected?.assetId === route.id ? outcome?.error : undefined} submit={() => void submit()} retry={() => setSelectionAttempt(value => value + 1)} viewSaved={id => navigate('requests', id)} />}
     {list && !route && <h2 ref={recordsHeading} tabIndex={-1}>{isRequest ? 'My Requests' : 'My Active Loans'}</h2>}
-    {!list && view.kind.endsWith('-detail') && <h2 ref={recordsHeading} tabIndex={-1}>{isRequest ? 'Request detail' : 'Active Loan detail'}</h2>}
+    {!route && !list && view.kind.endsWith('-detail') && <h2 ref={recordsHeading} tabIndex={-1}>{isRequest ? 'Request detail' : 'Active Loan detail'}</h2>}
     <p role="status" aria-label="Cancellation update" aria-atomic="true" ref={cancellationStatus} data-operation-focus={cancelNotice ? 'true' : undefined} tabIndex={-1}
       className="cancellation-feedback">{cancelNotice}</p>
     {loading && <p role="status">Loading your records…</p>}
-    {view.kind === 'request' && outcome?.error && <p role="alert" className="error">{outcome.error}</p>}
-    {error && view.kind !== 'request' && <div><p role="alert" className="error">{error}</p><button onClick={() => setAttempt(n => n + 1)}>Try again</button></div>}
+    {error && view.kind !== 'request' && <div><p role="alert" className="error">{error}</p><button onClick={() => setAttempt(n => n + 1)}>Try again</button><div className="wp05-recovery-links"><a href={isRequest ? '#/my-requests' : '#/my-loans'}>Back to {isRequest ? 'My Requests' : 'My Loans'}</a><a href="#/history">History</a></div></div>}
     {cancelError && <div><p role="alert" className="error">{cancelError}</p><button type="button" ref={refreshRequests} onClick={() => {
       setCancelError(''); setConfirmId(null); focusRequest.current = 'records'; setAttempt(n => n + 1);
     }}>Refresh requests</button></div>}
-    {!loading && !error && list && (items.length ? <ul className="record-list">{items.map(row => <li key={row.id}>
-      <button onClick={() => navigate(isRequest ? 'requests' : 'loans', row.id)}>{row.asset.assetCode} — {row.asset.modelName}</button>
-      {isRequest ? <span className={row.status ? `request-status ${row.status.toLowerCase()}` : undefined}>{row.status}</span>
-        : <LoanTiming checkedOutAt={row.checkedOutAt} dueAt={row.dueAt} overdue={row.overdue} />}
-      {row.cancelledAt && <span>Cancelled: <time dateTime={row.cancelledAt}>{new Date(row.cancelledAt).toLocaleString()}</time></span>}
-      {isRequest && cancelControls(row)}
-    </li>)}</ul> : <p>{isRequest ? 'No requests yet.' : 'No active Loans.'}</p>)}
-    {!loading && !error && detail && <div className="record-detail">
-      <p>{detail.asset.assetCode} — {detail.asset.modelName}</p><p>{detail.asset.category}</p>
-      {detail.status && <p className={`request-status ${detail.status.toLowerCase()}`}>{detail.status}</p>}
-      {detail.cancelledAt && <p>Cancelled: <time dateTime={detail.cancelledAt}>{new Date(detail.cancelledAt).toLocaleString()}</time></p>}
-      {isRequest ? <p>Requested: <time dateTime={detail.createdAt}>{new Date(detail.createdAt ?? '').toLocaleString()}</time></p>
-        : <LoanTiming checkedOutAt={detail.checkedOutAt} dueAt={detail.dueAt} overdue={detail.overdue} />}
-      <p className="record-id">Record: {detail.id}</p>
-      {isRequest && cancelControls(detail)}
-      <button onClick={() => navigate(isRequest ? 'requests' : 'loans')}>Back to list</button>
-    </div>}
+    {!loading && !error && list && (isRequest ? <MyRequestsPage items={items} open={id => navigate('requests', id)} controls={cancelControls} /> : <MyLoansPage items={items} open={id => navigate('loans', id)} />)}
+    {!loading && !error && view.kind.endsWith('-detail') && detail && detail.id === view.id && <OwnRecordDetail row={detail} isRequest={isRequest} controls={cancelControls} back={() => navigate(isRequest ? 'requests' : 'loans')} />}
   </section>;
 }

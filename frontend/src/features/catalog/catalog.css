@@ -63,3 +63,69 @@
   margin-top: 1rem;
   overflow-wrap: anywhere;
 }
+
+/* Option E equipment presentation. */
+.equipment-catalog { min-width:0; }
+.equipment-catalog .catalog-filters { padding:16px; background:white; border:1px solid var(--line); border-radius:10px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto auto; align-items:start; }
+.catalog-filters small { color:#59667c; font-size:11px; overflow-wrap:anywhere; }
+.catalog-notice { padding:14px 16px; border:1px solid #d9dcff; border-radius:8px; color:#3730a3; background:#eef0ff; overflow-wrap:anywhere; }
+.catalog-count { font-weight:650; }
+.equipment-catalog .equipment-list { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
+.equipment-catalog .equipment-item { background:white; display:flex; flex-direction:column; gap:4px; box-shadow:0 2px 6px #17203305; }
+.equipment-catalog .equipment-item h3 { font-size:18px; }
+.equipment-catalog .equipment-item p { font-size:13px; }
+.wp05-primary-link,.wp05-secondary-link { display:block; padding:12px 16px; min-height:44px; border-radius:8px; text-decoration:none; font-weight:650; text-align:center; overflow-wrap:anywhere; margin-top:8px; }
+.wp05-primary-link { color:white; background:#4f46e5; border:1px solid #4f46e5; }
+.wp05-secondary-link { color:#172033; background:white; border:1px solid #cbd5e1; }
+.wp05-primary-link:hover { background:#3730a3; } .wp05-secondary-link:hover { background:#f6f8fc; }
+.wp05-code { overflow-wrap:anywhere; color:#59667c; }
+.wp05-kicker { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#59667c; }
+.wp05-breadcrumb { margin-bottom:20px; color:#59667c; font-size:13px; }
+.equipment-detail-page { min-width:0; }
+.equipment-detail-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:20px; align-items:start; }
+.equipment-detail-panel { min-width:0; padding:24px; border:1px solid var(--line); border-radius:12px; background:white; }
+.equipment-detail-panel :where(h2,p,dd) { overflow-wrap:anywhere; }
+.equipment-detail-panel h2 { margin:0 0 12px; font-size:22px; }
+.equipment-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; border-top:1px solid var(--line); padding-top:20px; margin-top:20px; }
+.equipment-facts dt { font-size:12px; color:#59667c; } .equipment-facts dd { margin:6px 0 0; font-weight:650; }
+.wp05-badge { display:inline-block; width:fit-content; max-width:100%; font-size:11px; font-weight:650; padding:4px 8px; border-radius:5px; overflow-wrap:anywhere; }
+.wp05-badge.available,.wp05-badge.serviceable { background:#e8f7ee; color:#166534; }
+.wp05-badge.unavailable,.wp05-badge.retired { background:#eef1f6; color:#475569; }
+.wp05-badge.maintenance { background:#fff3dc; color:#92400e; }
+.wp05-badge.active { background:#eef0ff; color:#3730a3; } .wp05-badge.overdue { background:#fff1f2; color:#b42318; }
+.wp05-recovery-links { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.request-review-page { max-width:760px; min-width:0; } .request-review-page p { overflow-wrap:anywhere; }
+.request-asset-summary { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:1000px) { .equipment-catalog .catalog-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .equipment-catalog .equipment-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) { .equipment-detail-layout { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:560px) { .equipment-catalog .catalog-filters,.equipment-catalog .equipment-list { grid-template-columns:minmax(0,1fr); } .equipment-detail-panel { padding:16px; } .equipment-facts { grid-template-columns:minmax(0,1fr); gap:16px; } }
+
+.bb-app .wp05-page-surface { padding:0; background:transparent; border:0; }
+.request-review-page { padding:24px; border:1px solid var(--line); border-radius:12px; background:white; }
+@media(max-width:560px) { .request-review-page { padding:16px; } }
+
+.equipment-card-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.equipment-glyph { display:grid; place-items:center; color:#4f46e5; background:#eef0ff; border-radius:10px; width:52px; height:52px; flex:none; margin-bottom:12px; }
+.equipment-card-meta { color:#59667c; overflow-wrap:anywhere; }
+.equipment-card-condition { margin-top:8px; padding:12px 0; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; border-top:1px solid var(--line); font-size:12px; color:#59667c; }
+.equipment-card-actions { display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding-top:8px; }
+.equipment-card-actions>* { flex:1; min-width:0; }
+.equipment-card-actions .wp05-secondary-link { margin-top:8px; }
+.equipment-card-actions button { white-space:normal; }
+.wp05-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* Compact Option E controls and content, with room for long persisted values. */
+.equipment-catalog .catalog-filters { align-items:start; column-gap:12px; row-gap:8px; }
+.equipment-catalog .catalog-filters>button { margin:25px 0 0; align-self:start; min-height:44px; }
+.equipment-catalog .catalog-filters input,.equipment-catalog .catalog-filters select { height:44px; }
+.equipment-catalog .equipment-list { margin:16px 0; }
+.equipment-glyph { width:44px; height:44px; margin-bottom:4px; }
+.equipment-card-actions { align-items:stretch; padding-top:12px; }
+.equipment-card-actions .wp05-secondary-link,.equipment-card-actions button { margin:0; }
+.equipment-card-actions .wp05-secondary-link { display:flex; align-items:center; justify-content:center; }
+.bb-app .wp05-request-heading { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); }
+.wp05-breadcrumb a,.wp05-recovery-links a { display:inline-flex; align-items:center; min-height:44px; font-weight:650; }
+.equipment-facts { gap:16px; padding-top:16px; margin-top:16px; }
+.equipment-detail-panel { padding:20px; }
+@media(max-width:1000px) { .equipment-catalog .catalog-filters>button { margin-top:0; align-self:end; } }
+@media(max-width:560px) { .equipment-detail-panel { padding:16px; } }

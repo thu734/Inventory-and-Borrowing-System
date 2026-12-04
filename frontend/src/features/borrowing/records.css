@@ -1,0 +1,48 @@
+.bb-records { min-width:0; width:100%; }
+.bb-records table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; border:1px solid var(--line,#e0e5ef); border-radius:10px; overflow:hidden; background:white; }
+.bb-records :where(th,td) { padding:12px; text-align:left; vertical-align:top; overflow-wrap:anywhere; min-width:0; border-bottom:1px solid var(--line,#e0e5ef); }
+.bb-records th { background:#f6f8fc; color:#59667c; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+.bb-records td { font-size:14px; } .bb-records tr:last-child td { border-bottom:0; }
+.bb-records td small { display:block; margin-top:6px; color:#59667c; overflow-wrap:anywhere; }
+.bb-records .bb-record-link { display:block; margin:0; padding:0; min-height:44px; border:0; background:transparent; color:#172033; font-weight:650; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.bb-records .bb-record-link:hover { color:#4f46e5; text-decoration:underline; }
+.bb-cell-label { display:none; }
+.bb-record-count { padding:12px 16px; margin:0; font-size:12px; color:#59667c; }
+.record-identifiers { min-width:0; margin:6px 0; }
+.record-identifiers summary { cursor:pointer; color:#3730a3; min-height:44px; display:list-item; padding:10px 0; font-size:12px; }
+.record-identifiers dl { margin:0; } .record-identifiers dl>div { margin:6px 0; }
+.record-identifiers dt { color:#59667c; font-size:12px; } .record-identifiers dd { margin:3px 0 0; overflow-wrap:anywhere; }
+.bb-records .cancellation-confirmation { margin:6px 0; } .bb-records .cancellation-actions { flex-direction:column; }
+.bb-records .record-detail,.record-detail.bb-records { padding:20px; border:1px solid var(--line); border-radius:10px; background:white; overflow-wrap:anywhere; }
+.bb-records :where(p,span,time,summary,dd) { overflow-wrap:anywhere; }
+@media(max-width:700px) {
+ .bb-records table,.bb-records tbody { display:block; width:100%; }
+ .bb-records thead { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); }
+ .bb-records tbody tr { display:block; padding:12px; border-bottom:1px solid var(--line,#e0e5ef); }
+ .bb-records tbody tr:last-child { border-bottom:0; }
+ .bb-records td { display:grid; grid-template-columns:minmax(0,34%) minmax(0,1fr); align-items:start; gap:12px; padding:8px 0; border:0; width:100%; }
+ .bb-records .bb-cell-label { display:block; font-size:12px; font-weight:650; color:#59667c; }
+ .bb-records td>small { grid-column:2; } .bb-records td>details { grid-column:2; }
+ .bb-records .bb-record-link { min-height:44px; }
+}
+
+/* Give equipment and actor information room before shortening date columns. */
+.completed-history table th:first-child { width:26%; }
+.completed-history table th:last-child { width:26%; }
+.completed-history table[data-role="CUSTODIAN"] th:first-child { width:22%; }
+.completed-history table[data-role="CUSTODIAN"] th:nth-child(2) { width:14%; }
+.completed-history table[data-role="CUSTODIAN"] th:last-child { width:20%; }
+.bb-records .cancellation-trigger { margin:0; color:#334155; background:white; border:1px solid #cbd5e1; }
+
+.bb-record-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:12px; }
+.bb-record-toolbar p { margin:0; color:#59667c; }
+.bb-record-toolbar button { margin:0; }
+.bb-records td p { margin:4px 0; }
+.bb-records td small { margin-top:4px; }
+.bb-record-code { display:block; margin-top:4px; font-size:12px; font-weight:400; color:#59667c; }
+.bb-record-destination { display:block; margin-top:6px; font-size:12px; font-weight:650; color:#3730a3; text-decoration:underline; }
+.record-identifiers[open] { padding:0 12px 8px; border:1px solid var(--line,#e0e5ef); border-radius:8px; background:#f6f8fc; }
+.record-identifiers summary { padding:8px 0; }
+.record-identifiers dd { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; line-height:1.5; user-select:text; }
+.record-detail>.record-identifiers dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 20px; }
+@media(max-width:700px) { .bb-records tbody tr { padding:12px; } .record-detail>.record-identifiers dl { grid-template-columns:minmax(0,1fr); } }

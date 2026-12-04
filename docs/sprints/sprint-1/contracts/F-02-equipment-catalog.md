@@ -51,7 +51,7 @@ The list has explicit loading, empty and failed-request states. It must not disp
 
 ### Asset detail and F-03 handoff
 
-The detail view shows the same authoritative fields and exposes a request action only to an authenticated Borrower when the current response reports the Asset as available. The action passes `assetId` to the F-03 selected-Asset request flow. It may include `assetCode` and model name for display, but those values cannot authorize a request.
+The production detail route `#/equipment/:id` fetches that UUID independently of catalog filters and provides an explicit return to the retained catalog. Read failure supports retry; a missing Asset is distinguished from an unavailable service. The detail view shows the same authoritative fields and exposes a request action only to an authenticated Borrower when the current response reports the Asset as available. The action passes `assetId` to the F-03 selected-Asset request flow. It may include `assetCode` and model name for display, but those values cannot authorize a request.
 
 Custodians may view the catalog but do not receive a Borrower request action. Controls require labels, visible keyboard focus and responsive layouts without horizontal overflow.
 
