@@ -12,7 +12,7 @@
 .record-identifiers summary { cursor:pointer; color:#3730a3; min-height:44px; display:list-item; padding:10px 0; font-size:12px; }
 .record-identifiers dl { margin:0; } .record-identifiers dl>div { margin:6px 0; }
 .record-identifiers dt { color:#59667c; font-size:12px; } .record-identifiers dd { margin:3px 0 0; overflow-wrap:anywhere; }
-.bb-records .cancellation-confirmation { margin:6px 0; } .bb-records .cancellation-actions { flex-direction:column; }
+.bb-records .cancellation-confirmation { margin:0; } .bb-records .cancellation-actions { flex-direction:column; }
 .bb-records .record-detail,.record-detail.bb-records { padding:20px; border:1px solid var(--line); border-radius:10px; background:white; overflow-wrap:anywhere; }
 .bb-records :where(p,span,time,summary,dd) { overflow-wrap:anywhere; }
 @media(max-width:700px) {

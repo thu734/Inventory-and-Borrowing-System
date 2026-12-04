@@ -3,6 +3,7 @@ import { useAuth } from '../features/auth/AuthProvider';
 import { LoginPage } from '../features/auth/LoginPage';
 import { BorrowerWorkspace } from '../features/borrowing/BorrowerWorkspace';
 import { EquipmentCatalog } from '../features/catalog/EquipmentCatalog';
+import { EquipmentDetailPage } from '../features/catalog/EquipmentDetailPage';
 import { CustodianWorkspace } from '../features/custodian/CustodianWorkspace';
 import { AppHeader } from '../components/AppHeader';
 import { PageHeader } from '../components/PageHeader';
@@ -25,6 +26,7 @@ export function App() {
   const { session, loading, error, retry, logout } = useAuth();
   const route = useRoute();
   const [busy, setBusy] = useState(false), [logoutError, setLogoutError] = useState('');
+  const [reconciledRequest, setReconciledRequest] = useState<{ scope: string; row: { id: string; asset?: { id: string }; status?: string } } | null>(null);
   const main = useRef<HTMLElement>(null);
   const wasAnonymous = useRef(false);
   useEffect(() => {
@@ -36,7 +38,7 @@ export function App() {
     }
   }, [loading, error, session, route.path]);
   const operations = useSyncExternalStore(subscribeOperations, getOperations);
-  useLayoutEffect(() => { setOperationScope(session ? `${session.user.id}:${session.csrfToken}` : ''); return () => setOperationScope(''); }, [session?.user.id, session?.csrfToken]);
+  useLayoutEffect(() => { setReconciledRequest(null); setOperationScope(session ? `${session.user.id}:${session.csrfToken}` : ''); return () => setOperationScope(''); }, [session?.user.id, session?.csrfToken]);
   async function signOut() {
     if (busy || operations.some(row => row.state === 'pending')) return;
     setBusy(true); setLogoutError('');
@@ -49,19 +51,20 @@ export function App() {
       {loading ? <p role="status">Checking your session…</p> : error ? <section className="card status-card"><h1>Service unavailable</h1><p role="alert">{error}</p><button onClick={retry}>Try again</button></section>
         : !session ? <LoginPage /> : <>
           {logoutError && <Feedback title="Sign out needs attention" error><p>{logoutError}</p></Feedback>}
-          <OperationNotice operations={operations} />
-          <TaskShell key={`${session.user.id}:${session.csrfToken}`} route={route} role={session.user.role} />
+          <OperationNotice operations={operations} onRequestConfirmed={row => setReconciledRequest({ scope: `${session.user.id}:${session.csrfToken}`, row })} />
+          <TaskShell key={`${session.user.id}:${session.csrfToken}`} route={route} role={session.user.role} reconciledRequest={reconciledRequest?.scope === `${session.user.id}:${session.csrfToken}` ? reconciledRequest.row : null} />
         </>}
     </main>
   </div>;
 }
-function TaskShell({ route, role }: { route: Route; role: 'BORROWER' | 'CUSTODIAN' }) {
+function TaskShell({ route, role, reconciledRequest }: { route: Route; role: 'BORROWER' | 'CUSTODIAN'; reconciledRequest: { id: string; asset?: { id: string }; status?: string } | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [catalogVersion, setCatalogVersion] = useState(0);
   const [visited, setVisited] = useState({ equipment: false, borrower: false, custodian: false });
   const forbidden = route.state === 'page' && route.role && route.role !== role;
   const valid = route.state === 'page' && !forbidden;
-  const equipment = valid && route.task === 'equipment' && !route.request;
+  const equipment = valid && route.task === 'equipment' && !route.request && !route.id;
+  const equipmentDetail = valid && route.task === 'equipment' && !route.request && !!route.id;
   const borrower = valid && role === 'BORROWER' && (!!route.request || ['my-requests', 'my-loans', 'history'].includes(route.task ?? ''));
   const custodian = valid && role === 'CUSTODIAN' && ['requests', 'loans', 'inventory', 'history'].includes(route.task ?? '');
   const title = forbidden ? 'Forbidden' : route.state === 'not-found' ? 'Not found' : route.task === 'reports' ? 'Reports' : route.request ? 'Request selected Asset' : route.task === 'equipment' ? (route.id ? 'Equipment details' : 'Equipment') : route.id && route.task === 'my-requests' ? 'Request detail' : route.id && route.task === 'my-loans' ? 'Active Loan detail' : taskNames[route.task ?? 'equipment'];
@@ -79,8 +82,9 @@ function TaskShell({ route, role }: { route: Route; role: 'BORROWER' | 'CUSTODIA
     {forbidden ? <Feedback title="Access restricted" error><p>This task is not available for your role.</p><a href="#/equipment">Back to Equipment</a></Feedback>
       : route.state === 'not-found' ? <Feedback title="Invalid link" error><p>This page does not exist. Check the link or return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback>
       : route.task === 'reports' ? <Feedback title="Reports unavailable"><p>The reporting page is not available yet. Please return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback> : null}
-    {(equipment || visited.equipment) && <div hidden={!equipment} className="bb-task-panel wp05-page-surface"><EquipmentCatalog routed canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} active={equipment} detailId={equipment ? route.id : undefined} /></div>}
-    {(borrower || visited.borrower) && <div hidden={!borrower} className="bb-task-panel wp05-page-surface"><BorrowerWorkspace route={route} active={borrower} /></div>}
+    {(equipment || visited.equipment) && <div hidden={!equipment} className="bb-task-panel wp05-page-surface"><EquipmentCatalog canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} active={equipment} routed /></div>}
+    {equipmentDetail && route.id && <div className="wp05-page-surface"><EquipmentDetailPage id={route.id} canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} /></div>}
+    {(borrower || visited.borrower) && <div hidden={!borrower} className="bb-task-panel wp05-page-surface"><BorrowerWorkspace route={route} active={borrower} reconciledRequest={reconciledRequest} /></div>}
     {(custodian || visited.custodian) && <div hidden={!custodian} className="bb-task-panel"><CustodianWorkspace task={custodian ? route.task : undefined} active={custodian} detailId={custodian ? route.id : undefined} onCheckout={changed} onReturned={changed} onInventoryChanged={changed} /></div>}
   </>;
 }

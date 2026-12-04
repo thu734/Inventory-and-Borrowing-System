@@ -21,6 +21,8 @@
 .catalog-filters div { display: grid; gap: 0.25rem; min-width: 0; }
 .catalog-filters input, .catalog-filters select { max-width: 100%; }
 .catalog-filters :focus-visible { outline: 3px solid #4338ca; outline-offset: 2px; }
+.catalog-filters div { flex: 1 1 10rem; }
+.equipment-item a { display: inline-block; margin: .4rem .6rem .4rem 0; }
 
 .equipment-list {
   display: grid;
@@ -64,6 +66,11 @@
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 560px) {
+  .catalog-filters { flex-direction: column; align-items: stretch; }
+  .catalog-filters div { flex: auto; }
+  .catalog-filters input, .catalog-filters select, .catalog-filters button { width: 100%; }
+}
 /* Option E equipment presentation. */
 .equipment-catalog { min-width:0; }
 .equipment-catalog .catalog-filters { padding:16px; background:white; border:1px solid var(--line); border-radius:10px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto auto; align-items:start; }

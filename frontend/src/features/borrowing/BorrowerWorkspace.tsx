@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './borrowing.css';
@@ -9,7 +9,6 @@ import { CompletedHistory } from '../loans/CompletedHistory';
 
 export interface SelectedAsset { assetId: string; assetCode?: string; modelName?: string; category?: string; available?: boolean; serviceability?: string }
 interface Asset { id: string; assetCode: string; modelName: string; category: string }
-
 type View = { kind: 'home' | 'request' | 'requests' | 'loans' | 'history' | 'request-detail' | 'loan-detail'; id?: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,7 +36,7 @@ function viewForRoute(route: Route): View {
   return { kind: 'home' };
 }
 function initialView(): View { return viewForRoute(parseRoute(window.location.hash)); }
-export function BorrowerWorkspace({ route, active = true }: { route?: Route; active?: boolean } = {}) {
+export function BorrowerWorkspace({ route, active = true, reconciledRequest }: { route?: Route; active?: boolean; reconciledRequest?: { id: string; asset?: { id: string }; status?: string } | null } = {}) {
   const { session, retry } = useAuth();
   const [legacyView, setView] = useState<View>(initialView);
   const view = route && active ? viewForRoute(route) : legacyView;
@@ -60,6 +59,31 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [outcomes, setOutcomes] = useState<Record<string, { saved?: OwnRecord; uncertain?: boolean; error?: string }>>({});
+  const outcomesRef = useRef(outcomes); outcomesRef.current = outcomes;
+  useEffect(() => {
+    if (reconciledRequest?.status === 'CANCELLED') {
+      setCancelError('');
+      setItems(current => current.map(row => row.id === reconciledRequest.id ? { ...row, status: 'CANCELLED' } : row));
+      setDetail(current => current?.id === reconciledRequest.id ? { ...current, status: 'CANCELLED' } : current);
+      setAttempt(value => value + 1);
+      return;
+    }
+    if (!reconciledRequest?.asset?.id || reconciledRequest.status !== 'PENDING') return;
+    const assetId = reconciledRequest.asset.id;
+    setOutcomes(current => ({ ...current, [assetId]: { saved: reconciledRequest as OwnRecord } }));
+    setAttempt(value => value + 1);
+  }, [reconciledRequest]);
+  useEffect(() => {
+    if (!active || !route?.request || !route.id) return;
+    const prior = outcomesRef.current[route.id]?.saved;
+    if (!prior) return;
+    let current = true;
+    request<OwnRecord>(`/me/borrow-requests/${encodeURIComponent(prior.id)}`).then(row => {
+      if (!current || row.status === 'PENDING') return;
+      setOutcomes(previous => previous[route.id!]?.saved?.id === prior.id ? { ...previous, [route.id!]: {} } : previous);
+    }).catch(() => { /* Preserve the confirmed outcome until its status can be read. */ });
+    return () => { current = false; };
+  }, [route?.path, active]);
   const outcome = outcomes[selected?.assetId ?? ''];
   const saved = outcome?.saved, uncertain = outcome?.uncertain;
   const [attempt, setAttempt] = useState(0);
@@ -67,7 +91,10 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const [cancelNotice, setCancelNotice] = useState('');
-  const confirmationHeading = useRef<HTMLHeadingElement>(null);
+  const confirmationKeep = useRef<HTMLButtonElement>(null);
+  const confirmationConfirm = useRef<HTMLButtonElement>(null);
+  const confirmationProgress = useRef<HTMLParagraphElement>(null);
+  const confirmationDialog = useRef<HTMLElement>(null);
   const cancellationStatus = useRef<HTMLParagraphElement>(null);
   const refreshRequests = useRef<HTMLButtonElement>(null);
   const recordsHeading = useRef<HTMLHeadingElement>(null);
@@ -77,13 +104,32 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
   const successNavigation = useRef<string | null>(null);
   const cancelFlight = useRef(false);
   const visible = useRef(active); visible.current = active;
+  useLayoutEffect(() => {
+    const dialog = confirmationDialog.current;
+    if (!confirmId || !active || !dialog) return;
+    const changed: Element[] = [];
+    let child: Element = dialog;
+    while (child.parentElement && child.parentElement !== document.body) {
+      for (const sibling of Array.from(child.parentElement.children)) {
+        if (sibling !== child && !sibling.hasAttribute('inert')) { sibling.setAttribute('inert', ''); changed.push(sibling); }
+      }
+      child = child.parentElement;
+    }
+    const keepFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialog.contains(event.target)) {
+        (cancelFlight.current ? confirmationProgress.current : confirmationKeep.current)?.focus();
+      }
+    };
+    document.addEventListener('focusin', keepFocus);
+    return () => { document.removeEventListener('focusin', keepFocus); changed.forEach(element => element.removeAttribute('inert')); };
+  }, [confirmId, active]);
   // Resolve focus only after React has committed the replacement controls.
   useEffect(() => {
     const target = focusRequest.current;
     if (!target || !active || (target === 'records' && loading)) return;
-    const element = target === 'confirmation' ? confirmationHeading.current
+    const element = target === 'confirmation' ? confirmationKeep.current
       : target === 'trigger' ? cancelTriggers.current.get(triggerId.current ?? '')
-      : target === 'status' ? cancellationStatus.current
+      : target === 'status' ? (cancelBusy && confirmId ? confirmationProgress.current : cancellationStatus.current)
       : target === 'refresh' ? refreshRequests.current : route ? document.querySelector<HTMLElement>('main h1') : recordsHeading.current;
     if (element?.isConnected && !(element instanceof HTMLButtonElement && element.disabled)) {
       element.focus();
@@ -156,6 +202,8 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
         // Remove stale pending actions immediately, even while history reloads.
         setItems(current => current.map(item => item.id === row.id ? cancelled : item));
         setDetail(current => current?.id === row.id ? cancelled : current);
+        // Invalidate reads that may have begun before the confirmed write.
+        setAttempt(value => value + 1);
         setConfirmId(null);
         if (window.location.hash !== startedAt || !visible.current) return;
         setCancelNotice(`Request for ${row.asset.assetCode} has been cancelled. Its history has been kept.`);
@@ -175,19 +223,28 @@ export function BorrowerWorkspace({ route, active = true }: { route?: Route; act
   }
   function cancelControls(row: OwnRecord) {
     if (row.status !== 'PENDING') return null;
-    return confirmId === row.id ? <section className="cancellation-confirmation" role="group"
-      aria-labelledby={`cancel-title-${row.id}`} aria-describedby={`cancel-description-${row.id}`} aria-busy={cancelBusy}>
-      <h3 id={`cancel-title-${row.id}`} ref={confirmationHeading} tabIndex={-1}>Cancel request for {row.asset.assetCode}?</h3>
+    return confirmId === row.id ? <section ref={confirmationDialog} className="cancellation-confirmation" role="dialog" aria-modal="true"
+      aria-labelledby={`cancel-title-${row.id}`} aria-describedby={`cancel-description-${row.id}`} aria-busy={cancelBusy} onKeyDown={event => {
+        if (event.key === 'Escape' && !cancelFlight.current) { event.preventDefault(); triggerId.current = row.id; focusRequest.current = 'trigger'; setConfirmId(null); }
+        if (event.key === 'Tab' && cancelFlight.current) { event.preventDefault(); confirmationProgress.current?.focus(); }
+        else if (event.key === 'Tab') {
+          if (event.shiftKey && document.activeElement === confirmationKeep.current) { event.preventDefault(); confirmationConfirm.current?.focus(); }
+          else if (!event.shiftKey && document.activeElement === confirmationConfirm.current) { event.preventDefault(); confirmationKeep.current?.focus(); }
+        }
+      }}>
+      <div role="group" aria-labelledby={`cancel-title-${row.id}`} aria-describedby={`cancel-description-${row.id}`}>
+      <h3 id={`cancel-title-${row.id}`}>Cancel request for {row.asset.assetCode}?</h3>
       <p id={`cancel-description-${row.id}`}>This ends your pending request. The request and its history will be kept.</p>
+      {cancelBusy && <p role="status" aria-label="Cancellation progress" tabIndex={-1} ref={confirmationProgress}>Cancelling request for {row.asset.assetCode}…</p>}
       <div className="cancellation-actions">
-        <button type="button" className="cancellation-keep" disabled={cancelBusy} onClick={() => {
+        <button type="button" ref={confirmationKeep} className="cancellation-keep" disabled={cancelBusy} onClick={() => {
           triggerId.current = row.id; focusRequest.current = 'trigger'; setConfirmId(null);
         }}>Keep request</button>
-        <button type="button" className="cancellation-destructive" disabled={cancelBusy} onClick={() => void cancelRequest(row)}>
+        <button type="button" ref={confirmationConfirm} className="cancellation-destructive" disabled={cancelBusy} onClick={() => void cancelRequest(row)}>
           {cancelBusy ? 'Cancelling…' : 'Confirm cancellation'}
         </button>
       </div>
-    </section> : <button type="button" className="cancellation-trigger" disabled={cancelBusy || !!cancelError}
+      </div></section> : <button type="button" className="cancellation-trigger" disabled={cancelBusy || !!cancelError}
       ref={element => { if (element) cancelTriggers.current.set(row.id, element); else cancelTriggers.current.delete(row.id); }}
       onClick={() => {
         setCancelError(''); setCancelNotice(''); focusRequest.current = 'confirmation'; setConfirmId(row.id);

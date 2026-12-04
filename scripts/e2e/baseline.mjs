@@ -171,6 +171,7 @@ export async function runBaseline(password, db, verifyOwners) {
         await row.getByRole('link', { name: 'View Details' }).click();
         expect((await detail).status()).toBe(200);
         await expect(a.page.getByRole('region', { name: 'Equipment details' })).toContainText('E2E-PENDING');
+        await expect(a.page.getByRole('link', { name: 'Request equipment' })).toBeVisible();
         expect(new URL(a.page.url()).hash).toBe(`#/equipment/${asset.id}`);
         await expect(a.page.getByRole('searchbox')).toHaveCount(0);
         await a.page.getByRole('link', { name: 'Back to equipment' }).click();
@@ -627,8 +628,15 @@ export async function runBaseline(password, db, verifyOwners) {
             if (button === 'My Requests') {
               const pending = page.getByRole('table', { name: 'My Requests' }).getByRole('row').filter({ hasText: 'E2E-PENDING' });
               const trigger = pending.getByRole('button', { name: 'Cancel request', exact: true });
+              const brandBounds = await page.getByRole('link', { name: 'BorrowBase Equipment' }).boundingBox();
               await trigger.click();
-              await expect(page.getByRole('heading', { name: 'Cancel request for E2E-PENDING?' })).toBeFocused();
+              await expect(page.getByRole('heading', { name: 'Cancel request for E2E-PENDING?' })).toBeVisible();
+              await expect(pending.getByRole('button', { name: 'Keep request' })).toBeFocused();
+              const beforeDialogClick = page.url();
+              if (!brandBounds) throw new Error('Brand position unavailable for modal isolation check');
+              await page.mouse.click(brandBounds.x + brandBounds.width / 2, brandBounds.y + brandBounds.height / 2);
+              expect(page.url()).toBe(beforeDialogClick);
+              await expect(page.getByRole('dialog', { name: 'Cancel request for E2E-PENDING?' })).toBeVisible();
               await check('borrower-confirmation');
               await pending.getByRole('button', { name: 'Keep request' }).click();
               await expect(trigger).toBeFocused();

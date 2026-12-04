@@ -29,7 +29,7 @@ export function EquipmentDetailPage({ id, canBorrow, active = true, refreshVersi
         <div><dt>Borrowing availability</dt><dd><span className={`wp05-badge ${asset.available ? 'available' : 'unavailable'}`}>{asset.available ? 'Available' : 'Unavailable'}</span></dd></div></dl>
     </div><aside className="equipment-detail-panel" aria-label="Equipment actions"><h2>{canBorrow ? 'Borrow this equipment' : 'Manage equipment'}</h2>
       {canBorrow ? <><p>{asset.available ? 'This Asset is currently available. A request does not reserve it; availability is checked again when submitting.' : 'This Asset is unavailable. It must be serviceable with no active Loan before a request can be made.'}</p>
-        {asset.available && <a className="wp05-primary-link" href={`#/equipment/${asset.id}/request`}>Request equipment</a>}<a className="wp05-secondary-link" href="#/my-requests">My Requests</a></>
+        {asset.available && <a className="wp05-primary-link" href={`#/equipment/${id}/request`}>Request equipment</a>}<a className="wp05-secondary-link" href="#/my-requests">My Requests</a></>
         : <><p>Maintain equipment through Inventory. Availability is determined by serviceability and active Loans.</p><a className="wp05-primary-link" href="#/inventory/assets">Open Inventory</a></>}
     </aside></div>}
   </section>;

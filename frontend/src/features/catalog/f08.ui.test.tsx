@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EquipmentCatalog } from './EquipmentCatalog';
@@ -10,6 +10,17 @@ const item = { id: '1', assetCode: 'CAM-1', modelName: 'Camera', category: 'Medi
 beforeEach(() => { api.mockReset(); });
 
 describe('F08-03 catalog search UI', () => {
+  it('renders the authoritative assetCode/id order without client resorting', async () => {
+    api.mockResolvedValue({ items: [
+      { ...item, id: 'a', assetCode: 'A-01', modelName: 'First' },
+      { ...item, id: 'b', assetCode: 'A-01', modelName: 'Second' },
+      { ...item, id: 'c', assetCode: 'B-01', modelName: 'Third' }
+    ] });
+    render(<EquipmentCatalog canBorrow />);
+    await screen.findByRole('heading', { name: 'First' });
+    const rows = within(screen.getByRole('region', { name: 'Equipment Catalog' })).getAllByRole('listitem');
+    expect(rows.map(row => within(row).getByRole('heading').textContent)).toEqual(['First', 'Second', 'Third']);
+  });
   it('shows the unfiltered catalog and submits labeled combined filters by keyboard, then resets', async () => {
     api.mockResolvedValue({ items: [item] });
     const user = userEvent.setup();

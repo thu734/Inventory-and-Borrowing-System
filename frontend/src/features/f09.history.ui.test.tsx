@@ -30,6 +30,25 @@ beforeEach(() => {
 afterEach(() => { window.location.hash = ''; });
 
 describe('F09 checkpoint history UI', () => {
+  it.each(['BORROWER', 'CUSTODIAN'] as const)('preserves equal-time server id order and exposes identifiers for %s', async role => {
+    const rows = ['z-id', 'a-id'].map(id => ({ ...history, id, ...(role === 'CUSTODIAN' ? { borrower: loan.borrower } : {}) }));
+    mocks.request.mockResolvedValue({ items: rows });
+    render(<CompletedHistory role={role} />);
+    const table = await screen.findByRole('table', { name: 'Completed History' });
+    const rendered = within(table).getAllByRole('row').slice(1);
+    expect(rendered.map(row => row.textContent)).toEqual([expect.stringContaining('z-id'), expect.stringContaining('a-id')]);
+    fireEvent.click(within(rendered[0]).getByText('Record identifiers'));
+    expect(within(rendered[0]).getByText('Loan ID').nextElementSibling).toHaveTextContent('z-id');
+    expect(within(rendered[0]).getByText('Request ID').nextElementSibling).toHaveTextContent('r');
+    expect(within(rendered[0]).getByText('Asset ID').nextElementSibling).toHaveTextContent('a');
+    expect(within(rendered[0]).getByText('z-id')).toBeVisible();
+    expect(within(rendered[0]).getByText('Request ID').nextElementSibling).toBeVisible();
+    expect(within(rendered[0]).getByText('Asset ID').nextElementSibling).toBeVisible();
+    if (role === 'CUSTODIAN') {
+      expect(within(rendered[0]).getByText('Borrower ID').nextElementSibling).toHaveTextContent('b');
+      expect(within(rendered[0]).getByText('Borrower ID').nextElementSibling).toBeVisible();
+    }
+  });
   it.each(['BORROWER', 'CUSTODIAN'] as const)('renders mixed historical/current history safely for %s', async role => {
     const historical = { ...history, id: 'historical', returnedBy: null };
     const items = [historical, history].map(item => role === 'CUSTODIAN' ? { ...item, borrower: loan.borrower } : item);

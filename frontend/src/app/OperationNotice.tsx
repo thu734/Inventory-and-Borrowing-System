@@ -1,22 +1,27 @@
 import { useState } from 'react';
 import { ApiError, request } from '../lib/api-client';
-import { confirmOperation, type Operation } from './operations';
+import { confirmOperation, getOperations, type Operation } from './operations';
 import { Feedback } from '../components/Feedback';
 import { useAuth } from '../features/auth/AuthProvider';
 type Saved = { id: string; asset?: { id: string }; status?: string; [key: string]: unknown };
 // Resolve only an independently observed matching outcome. Absence never proves a create failed.
-export function OperationNotice({ operations }: { operations: Operation[] }) {
+export function OperationNotice({ operations, onRequestConfirmed }: { operations: Operation[]; onRequestConfirmed?: (row: Saved) => void }) {
   const { retry } = useAuth();
   const [checking, setChecking] = useState(false), [message, setMessage] = useState('');
   async function reconcile(operation: Operation) {
     setChecking(true); setMessage('');
     try {
       let matched = false;
+      let savedRequest: Saved | undefined;
       if (operation.path === '/borrow-requests') {
         const data = await request<{ items: Saved[] }>('/me/borrow-requests');
-        matched = data.items.some(row => row.asset?.id === (operation.body as { assetId?: string }).assetId && row.status === 'PENDING');
+        savedRequest = data.items.find(row => row.asset?.id === (operation.body as { assetId?: string }).assetId && row.status === 'PENDING');
+        matched = !!savedRequest;
       } else if (operation.path.endsWith('/cancel')) {
-        const row = await request<Saved>(operation.path.slice(0, -7)); matched = row.status === 'CANCELLED';
+        const detailPath = operation.path.slice(0, -7);
+        const row = await request<Saved>(detailPath);
+        matched = row.status === 'CANCELLED' && row.id === detailPath.split('/').at(-1);
+        if (matched && detailPath.startsWith('/me/borrow-requests/')) savedRequest = row;
       } else if (operation.path.endsWith('/checkout')) {
         const row = await request<Saved>(operation.path.slice(0, -9)); matched = row.status === 'FULFILLED';
       } else if (operation.path.endsWith('/return')) {
@@ -34,7 +39,7 @@ export function OperationNotice({ operations }: { operations: Operation[] }) {
         matched = data.items.some(row => (!id || row.id === id) && Object.entries(operation.body).every(([key, value]) =>
           key === 'equipmentModelId' ? !!model && row.modelName === model.name && row.category === model.category : row[key] === value));
       }
-      if (matched) { confirmOperation(operation.key); setMessage('A matching saved outcome was confirmed. Refresh the affected task before another change.'); }
+      if (matched && getOperations().some(row => row.key === operation.key)) { if (savedRequest) onRequestConfirmed?.(savedRequest); confirmOperation(operation.key); setMessage('A matching saved outcome was confirmed. Refresh the affected task before another change.'); }
       else setMessage('The outcome is still uncertain. No change was repeated. Review the relevant records or sign out and seek assistance.');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) retry();
