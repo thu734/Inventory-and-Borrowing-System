@@ -251,9 +251,11 @@ function AssetForm({
 }
 export function InventoryAdministration({
   active,
-  onChanged
+  onChanged,
+  visible = true
 }: {
   active: boolean;
+  visible?: boolean;
   onChanged?: () => void;
 }) {
   const { session, retry } = useAuth();
@@ -310,19 +312,20 @@ export function InventoryAdministration({
     }
   }
   useEffect(() => {
-    if (active) void load();
+    if (active && visible && !inFlight.current) void load();
     return () => {
       generation.current++;
     };
-  }, [active]);
+  }, [active, visible]);
+  useEffect(() => { if (!visible && !inFlight.current) setRetire(null); }, [visible]);
   useEffect(() => {
-    if (retire) confirm.current?.focus();
+    if (visible && retire) confirm.current?.focus();
   }, [retire]);
   useEffect(() => {
-    if (error) alert.current?.focus();
+    if (visible && error) alert.current?.focus();
   }, [error]);
   useEffect(() => {
-    if (notice) status.current?.focus();
+    if (visible && notice) status.current?.focus();
   }, [notice]);
   async function mutate(
     path: string,

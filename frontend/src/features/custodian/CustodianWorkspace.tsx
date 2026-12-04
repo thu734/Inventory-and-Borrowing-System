@@ -5,6 +5,7 @@ import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './custodian.css';
 import { formatBangkok, LoanTiming } from '../loans/LoanTiming';
+import type { Task } from '../../app/routes';
 import { CompletedHistory } from '../loans/CompletedHistory';
 
 type RequestStatus = 'PENDING' | 'FULFILLED' | 'CANCELLED';
@@ -62,10 +63,15 @@ function messageFromError(error: unknown): string {
     : 'Unable to complete this operation.';
 }
 
-export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged }: { onCheckout?: () => void; onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
+export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged, task, active = true, detailId }: { task?: Task; active?: boolean; detailId?: string; onCheckout?: () => void; onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
   const { session, retry } = useAuth();
 
   const [inventoryActive, setInventoryActive] = useState(false);
+  const [inventoryVisited, setInventoryVisited] = useState(false);
+  const [historyVisited, setHistoryVisited] = useState(false);
+  const integrated = task !== undefined || !active;
+  useEffect(() => { setConfirmId(null); if (!returnInFlight.current) setConfirmReturnId(null); }, [active, task]);
+  useEffect(() => { if (task === 'inventory') setInventoryVisited(true); if (task === 'history') setHistoryVisited(true); }, [task]);
   const [historyActive, setHistoryActive] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [filter, setFilter] = useState<Filter>('PENDING');
@@ -95,33 +101,40 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
   const loansHeading = useRef<HTMLHeadingElement>(null);
   const restoreReturnFocus = useRef<string | null>(null);
 
-  useEffect(() => { if (confirmReturnId) confirmReturnButton.current?.focus(); }, [confirmReturnId]);
-  useEffect(() => { if (returnError) returnAlert.current?.focus(); }, [returnError]);
-  useEffect(() => { if (returnSuccess) loansHeading.current?.focus(); }, [returnSuccess]);
+  useEffect(() => { if (active && confirmReturnId) confirmReturnButton.current?.focus(); }, [confirmReturnId]);
+  useEffect(() => { if (active && returnError) returnAlert.current?.focus(); }, [returnError]);
+  useEffect(() => { if (active && (!integrated || task === 'loans') && returnSuccess) loansHeading.current?.focus(); }, [returnSuccess]);
 
   useEffect(() => {
-    let active = true;
+    if (integrated && (!active || !['requests', 'loans'].includes(task ?? ''))) return;
+    let current = true;
 
     setLoading(true);
     setLoadError('');
 
     const requestPath =
-      filter === 'PENDING'
+      filter === 'PENDING' && !detailId
         ? '/custodian/borrow-requests?status=PENDING'
         : '/custodian/borrow-requests';
 
-    Promise.all([
-      request<{ items: CustodianRequest[] }>(requestPath),
-      request<{ items: CustodianLoan[] }>('/custodian/loans')
-    ])
-      .then(([requestData, loanData]) => {
-        if (!active) return;
+    const requestLoad = integrated && task === 'loans'
+      ? Promise.resolve(null)
+      : detailId
+        ? request<CustodianRequest>(`/custodian/borrow-requests/${encodeURIComponent(detailId)}`).then(item => ({ items: [item] }))
+        : request<{ items: CustodianRequest[] }>(requestPath);
+    const loanLoad = integrated && task === 'requests'
+      ? Promise.resolve(null)
+      : request<{ items: CustodianLoan[] }>('/custodian/loans');
 
-        setRequests(requestData.items);
-        setLoans(loanData.items);
+    Promise.all([requestLoad, loanLoad])
+      .then(([requestData, loanData]) => {
+        if (!current) return;
+
+        if (requestData) setRequests(requestData.items);
+        if (loanData) setLoans(loanData.items);
       })
       .catch(error => {
-        if (!active) return;
+        if (!current) return;
 
         if (error instanceof ApiError && error.status === 401) {
           retry();
@@ -130,13 +143,13 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
         setLoadError(messageFromError(error));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (current) setLoading(false);
       });
 
     return () => {
-      active = false;
+      current = false;
     };
-  }, [filter, refreshVersion]);
+  }, [filter, refreshVersion, active, detailId, task]);
 
   function refresh() {
     if (checkoutInFlight.current || returnInFlight.current) return;
@@ -240,9 +253,9 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
       className="custodian-workspace"
       aria-labelledby="custodian-heading"
     >
-      <header className="custodian-header">
+      <header className="custodian-header" hidden={integrated && (task === 'inventory' || task === 'history')}>
         <div>
-          <h2 id="custodian-heading">Custodian Workspace</h2>
+          <h2 id="custodian-heading">{integrated ? task === 'inventory' ? 'Inventory Administration' : task === 'history' ? 'Completed History' : task === 'loans' ? 'Loan operations' : 'Request operations' : 'Custodian Workspace'}</h2>
           <p>
             Review borrowing requests, check out equipment
             and monitor active Loans.
@@ -259,12 +272,12 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
         </button>
       </header>
 
-      <button type="button" className="custodian-button" onClick={() => {
+      {!integrated && <button type="button" className="custodian-button" onClick={() => {
         setInventoryActive(true);
         const heading = document.getElementById('inventory-heading'); heading?.focus(); heading?.scrollIntoView?.({ block: 'start' });
-      }}>Manage Inventory</button>
-      <button type="button" className="custodian-button" onClick={() => setHistoryActive(value => !value)} aria-expanded={historyActive}>Completed History</button>
-      {historyActive && <CompletedHistory role="CUSTODIAN" refreshVersion={historyVersion} />}
+      }}>Manage Inventory</button>}
+      {!integrated && <button type="button" className="custodian-button" onClick={() => setHistoryActive(value => !value)} aria-expanded={historyActive}>Completed History</button>}
+      {(historyActive || historyVisited || task === 'history') && <div className="custodian-history" hidden={integrated && task !== 'history'}><CompletedHistory role="CUSTODIAN" active={!integrated ? historyActive : task === 'history'} refreshVersion={historyVersion} /></div>}
 
       {success && (
         <div className="custodian-success" role="status">
@@ -302,8 +315,31 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
         </div>
       )}
 
+      {(!integrated || task === 'requests' || task === 'loans') && <>
+        {loading && (
+          <p role="status" className="custodian-muted">
+            Loading Custodian records...
+          </p>
+        )}
+
+        {loadError && (
+          <div className="custodian-error" role="alert">
+            <p>{loadError}</p>
+            <button
+              type="button"
+              className="custodian-button"
+              onClick={refresh}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+      </>}
+
       <section
         className="custodian-section"
+        hidden={integrated && task !== 'requests'}
         aria-labelledby="queue-heading"
       >
         <div className="custodian-section-header">
@@ -342,25 +378,6 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
           </div>
         </div>
 
-        {loading && (
-          <p role="status" className="custodian-muted">
-            Loading Custodian records...
-          </p>
-        )}
-
-        {loadError && (
-          <div className="custodian-error" role="alert">
-            <p>{loadError}</p>
-            <button
-              type="button"
-              className="custodian-button"
-              onClick={refresh}
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
         {!loading && !loadError && requests.length === 0 && (
           <div className="custodian-empty">
             <p>
@@ -373,7 +390,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
 
         {!loading && !loadError && requests.length > 0 && (
           <div className="custodian-grid">
-            {requests.map(item => {
+            {requests.filter(item => !detailId || item.id === detailId).map(item => {
               const eligible =
                 item.status === 'PENDING' &&
                 item.asset.available;
@@ -526,6 +543,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
 
       <section
         className="custodian-section"
+        hidden={integrated && task !== 'loans'}
         aria-labelledby="loans-heading"
       >
         <div className="custodian-section-header">
@@ -591,7 +609,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged 
           </ul>
         )}
       </section>
-      <InventoryAdministration active={inventoryActive} onChanged={onInventoryChanged} />
+      <div hidden={integrated && task !== 'inventory'}><InventoryAdministration visible={!integrated || task === 'inventory'} active={inventoryActive || inventoryVisited || task === 'inventory'} onChanged={() => { onInventoryChanged?.(); setRefreshVersion(value => value + 1); setHistoryVersion(value => value + 1); }} /></div>
     </section>
   );
 }

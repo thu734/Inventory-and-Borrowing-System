@@ -11,25 +11,26 @@ interface HistoryItem {
   borrower?: { id: string; displayName: string };
 }
 
-export function CompletedHistory({ role, refreshVersion = 0 }: { role: 'BORROWER' | 'CUSTODIAN'; refreshVersion?: number }) {
+export function CompletedHistory({ role, refreshVersion = 0, active = true }: { role: 'BORROWER' | 'CUSTODIAN'; refreshVersion?: number; active?: boolean }) {
   const { retry } = useAuth();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let active = true;
+    if (!active) return;
+    let current = true;
     setLoading(true); setError('');
     request<{ items: HistoryItem[] }>(role === 'BORROWER' ? '/me/loan-history' : '/custodian/loan-history')
-      .then(data => { if (active) setItems(data.items); })
+      .then(data => { if (current) setItems(data.items); })
       .catch((e: unknown) => {
-        if (!active) return;
+        if (!current) return;
         if (e instanceof ApiError && e.status === 401) retry();
         setError(e instanceof Error ? e.message : 'Unable to load history.');
       })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [role, refreshVersion, attempt]);
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [role, refreshVersion, attempt, active]);
   return <section aria-label="Completed Loan history" style={{ minWidth: 0 }}>
     <h3>Completed History</h3>
     <button type="button" onClick={() => setAttempt(value => value + 1)}>Refresh history</button>

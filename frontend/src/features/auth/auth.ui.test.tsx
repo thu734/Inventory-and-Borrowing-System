@@ -37,7 +37,7 @@ describe('TEST-F01-09: auth UI states', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(done => { resolve = done; })));
     start(); expect(screen.getByRole('status')).toHaveTextContent('Checking your session');
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
-    resolve(reply(session)); expect(await screen.findByRole('heading', { name: 'Welcome, Demo Borrower' })).toBeInTheDocument();
+    resolve(reply(session)); expect(await screen.findByText('Demo Borrower')).toBeInTheDocument();
   });
   it('requires an email before submitting the login form', async () => {
   vi.stubGlobal(
@@ -66,7 +66,7 @@ describe('TEST-F01-09: auth UI states', () => {
     expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher.mock.calls[1]?.[0]).toBe('/api/v1/auth/login');
-    resolve(reply(session)); expect(await screen.findByRole('heading', { name: 'Welcome, Demo Borrower' })).toBeInTheDocument();
+    resolve(reply(session)); expect(await screen.findByText('Demo Borrower')).toBeInTheDocument();
   });
   it('shows invalid credential feedback without claiming success', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply({ error: { message: 'Email or password is incorrect.' } }, 401)));
@@ -82,7 +82,7 @@ describe('TEST-F01-09: auth UI states', () => {
     vi.stubGlobal('fetch', fetcher); start();
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Logout was not confirmed');
-    expect(screen.getByRole('heading', { name: 'Welcome, Demo Borrower' })).toBeInTheDocument();
+    expect(screen.getByText('Demo Borrower')).toBeInTheDocument();
     expect(fetcher.mock.calls[1]?.[1].headers['X-CSRF-Token']).toBe('csrf-test');
   });
   it('successful logout clears authenticated content', async () => {

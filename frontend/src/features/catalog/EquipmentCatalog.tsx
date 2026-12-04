@@ -19,7 +19,7 @@ interface AssetListResponse {
   items: Asset[];
 }
 
-export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow: boolean; refreshVersion?: number }) {
+export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true, detailId }: { canBorrow: boolean; refreshVersion?: number; active?: boolean; detailId?: string }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const catalogSnapshot = useRef({ version: 0, items: [] as Asset[] });
   const [loading, setLoading] = useState(true);
@@ -37,6 +37,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
   const [detailError, setDetailError] = useState('');
 
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
 
     setLoading(true);
@@ -47,7 +48,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
         if (!cancelled) {
           catalogSnapshot.current = { version: catalogSnapshot.current.version + 1, items: data.items };
           setAssets(data.items);
-          setSelected(current => data.items.find(item => item.id === current?.id) ?? null);
+          setSelected(current => data.items.find(item => item.id === current?.id) ?? (detailId ? current : null));
         }
       })
       .catch((err: unknown) => {
@@ -66,12 +67,17 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     return () => {
       cancelled = true;
     };
-  }, [path, refresh, refreshVersion]);
+  }, [path, refresh, refreshVersion, active]);
 
-  async function viewDetails(assetId: string) {
-    if (detailLoading) return;
+  useEffect(() => {
+    if (active && detailId) void viewDetails(detailId, true);
+  }, [active, detailId, refreshVersion]);
 
-    if (selected?.id === assetId) {
+  async function viewDetails(assetId: string, force = false) {
+    if (detailLoading && !force) return;
+    if (force) detailGeneration.current++;
+
+    if (selected?.id === assetId && !force) {
       setSelected(null);
       setDetailError('');
       return;
@@ -101,7 +107,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
           : 'Unable to load equipment details.'
       );
     } finally {
-      setDetailLoading(false);
+      if (generation === detailGeneration.current) setDetailLoading(false);
     }
   }
 

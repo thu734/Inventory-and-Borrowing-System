@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { App } from '../../app/App';
+import { IntegratedFeatures as App } from '../../test/IntegratedFeatures';
 import { CustodianWorkspace } from './CustodianWorkspace';
 import { ApiError } from '../../lib/api-client';
 import userEvent from '@testing-library/user-event';

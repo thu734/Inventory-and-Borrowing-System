@@ -1,10 +1,8 @@
 # BorrowBase production UI specification — Option E
 
-Version 0.2 · Approved direction; foundation corrections for teammate review · 2 December 2026 (Asia/Bangkok)
+Version 0.2 · Approved visual direction and navigation
 
-The user approved Option E's visual direction and navigation. The implementation choices and new UI acceptance criteria below await Gate 2 approval. This file supplements [SRS](srs.md), [System SDS](system-sds.md), and existing feature contracts; it does not revise their domain/API rules. No production implementation or passing execution is claimed.
-
-Baseline: `89b448e4998012b6281e96de8a7edc5edee0fe95`. Read alongside the [engineering contract](sprints/sprint-3/gate-2-contract.md) and [browser test plan](sprints/sprint-3/browser-test-plan.md). Approved images are under [Option E mockups](sprints/sprint-3/option-e/mockups/). Image file references below are relative to that directory. Prototype controls, records, logic and earlier prototype test results are excluded from production and acceptance evidence.
+This specification defines expected production UI behavior and supplements the [SRS](srs.md), [System SDS](system-sds.md), and feature contracts without changing their domain/API rules. See the [browser test plan](sprints/sprint-3/browser-test-plan.md) for executable acceptance scenarios. Approved visual references are in [Option E mockups](sprints/sprint-3/option-e/mockups/); prototype controls, records and test results are not production evidence.
 
 ## 1. Design system
 
@@ -44,9 +42,9 @@ Header: brand link to Equipment; role-specific main links; user's actual `displa
 | Role | Exact navigation |
 |---|---|
 | Borrower | Equipment · My Requests · My Loans · History |
-| Custodian | Equipment · Requests · Loans · Inventory · History · Reports |
+| Custodian | Equipment · Requests · Loans · Inventory · History |
 
-Reports is enabled when the real F-10 slice is integrated; before then omit that navigation item rather than render fake data. Final delivery requires all six Custodian destinations.
+Omit Reports from navigation until Issue #108 implements F-10. Direct entry before then shows an unavailable state without fabricated metrics.
 
 Use real links and one centralized hash parser/route table. This is URL-based task navigation, not scrolling anchors. No additional router dependency is proposed. Validate route UUIDs, decode safely, and show a useful invalid-link/not-found state rather than request malformed API paths. Unknown routes produce Not found; valid routes for the other role produce Forbidden. Backend authorization remains mandatory regardless of the route guard.
 
@@ -60,11 +58,13 @@ Use real links and one centralized hash parser/route table. This is URL-based ta
 | `#/my-loans`, `#/my-loans/:id` | Borrower / active list, detail | `#loans`, `#loans/:id` always map to own-record routes; do not reinterpret as department access |
 | `#/requests`, `#/requests/:id` | Custodian / department list, request detail | New routes; existing queue/detail APIs |
 | `#/loans` | Custodian / active list and return | New; no Custodian Loan-detail endpoint invented |
-| `#/inventory/assets`, `#/inventory/models` | Custodian / separate lists | Inventory top link defaults to Assets |
-| `#/inventory/assets/new`, `#/inventory/assets/:id/edit` | Custodian / dedicated form pages | New routes using existing writes |
-| `#/inventory/models/new`, `#/inventory/models/:id/edit` | Custodian / dedicated form pages | New routes using existing Model collection/writes |
+| `#/inventory/assets`, `#/inventory/models` | Custodian / separate lists (Issue #107) | Inventory link defaults to Assets |
+| `#/inventory/assets/new`, `#/inventory/assets/:id/edit` | Custodian / dedicated form pages (Issue #107) | Existing writes |
+| `#/inventory/models/new`, `#/inventory/models/:id/edit` | Custodian / dedicated form pages (Issue #107) | Existing Model collection and writes |
 | `#/history` | Both / role-specific completed list | `#history` |
-| `#/reports` | Custodian / summary | New F-10 route dependency |
+| `#/reports` | Custodian / summary | Unavailable until F-10 is implemented |
+
+Until Issue #107, the current inventory adapter serves both Assets and Models; dedicated Models list/form routing is deferred.
 
 Normalize legacy links using replace-history rather than adding a duplicate Back entry. Preserve supported Asset query selection on direct load after authentication. Use an explicit list link for breadcrumbs/Back-to-list so a direct-entry page never sends users outside the application. Browser Back/Forward still operates normally.
 
@@ -174,26 +174,21 @@ At 360px cards and fields stack, toolbar controls occupy usable width, primary a
 
 Keyboard: visible focus on every interactive control, logical Tab order, no focus hidden under header, one main h1/task, semantic labels/headings/table headers, status/alert announcements, text alongside status color. Verify screen-reader-accessible card/table labels and dialog semantics manually. Browser CSS/class tests do not prove usability. Inspect at browser zoom as a supplementary check without redefining NFR-06.
 
-## 6. Observable UI acceptance criteria (new proposed IDs)
+## 6. Observable UI acceptance criteria
 
-These additive UI criteria refine presentation/verification; existing FR/BR/feature AC remain unchanged. All planned results start NOT RUN.
+| ID | Expected behavior |
+|---|---|
+| UI-01 | Navigation matches section 2, shows one task context at a time, separates Custodian Requests and Loans, and omits Reports until F-10 exists. No preview or reset controls appear. |
+| UI-02 | Canonical and supported legacy links, direct entry, reload, Back/Forward and skip-to-content preserve identity and never grant access to another role's task. |
+| UI-03 | Labeled catalog filters apply the existing query semantics, remain usable at supported widths and retain their applied state when returning to the catalog. |
+| UI-04 | Viewing an Asset loads its selected UUID, presents only supported fields and exposes only the permitted action. |
+| UI-05 | Inventory reference-data loading, empty and failure states are explicit; an unavailable Model list cannot appear initialized for Asset creation. |
+| UI-06 | Confirmed writes refresh dependent views without losing filters or allowing an older read to overwrite newer data. |
+| UI-07 | Pending and uncertain operation state survives task navigation. Repeated actions do not send duplicate writes; uncertain writes are not retried automatically. |
+| UI-08 | Borrowers see only their active Loans and cannot return them. A Custodian return moves the Loan from active records to history. |
+| UI-09 | History presents all required fields and actors, including the defined fallback when return attribution is absent. |
+| UI-10 | Forms provide labeled controls, visible validation, consistent states and preserve user-entered descriptions and drafts where navigation does not submit them. |
+| UI-11 | At 360px and 1280px, primary actions remain visible and the page has no horizontal overflow. Keyboard navigation, focus, menus and dialogs remain usable; 768px supplements responsive checks. |
+| UI-12 | When F-10 exists, Reports use only authoritative fields and represent empty, zero, failure and retry states without fabricated metrics or timestamps. |
 
-| ID | Observable outcome | Existing basis | Planned verification |
-|---|---|---|---|
-| UI-01 | Role navbar matches section 2; exactly one primary task; Requests and Loans separate; no preview/reset controls | F-01/03/04; UX-01 | B-02, L-01 |
-| UI-02 | Canonical/legacy direct links, Back/Forward/reload and skip-to-content behave without changing identity or authorizing wrong role | AC-F01-03/05/09; AC-F03-04/08; UX-09 | B-01/02, L-01 |
-| UI-03 | Catalog filters align/stack intentionally, stay labeled/usable, apply exact existing query and preserve applied state | AC-F08-01–08; UX-02 | B-03/11, L-02 |
-| UI-04 | View details fetches selected UUID and opens focused detail context with permitted action; no fake extra fields | AC-F02-01/04/06; UX-05 | B-03/04, L-02 |
-| UI-05 | Inventory lists/forms are separate; Model load failure/empty/loading cannot expose a falsely initialized Asset selector | AC-F07-01/12; UX-03 | B-08, L-03 |
-| UI-06 | Confirmed writes invalidate section 4 dependencies, preserve filters, and cannot be overwritten by old reads | AC-F05-10; AC-F07-13; AC-F08-06/08; F-09; UX-04 | B-05/07/08/09/10; existing combined UI tests |
-| UI-07 | Route changes preserve pending/uncertain operation state; repeat clicks/navigation cannot send duplicate writes | AC-F03-09; AC-F05-10; NFR-08; UX-09 | B-10, L-01/03 |
-| UI-08 | My Loans is present for Borrower with own active dates/status; no Borrower Return action; Custodian return moves record to history | FR-04/07/08/11 | B-06/07/09 |
-| UI-09 | History has readable primary columns/cards and all required IDs/actors secondarily; exact missing-return fallback | AC-F09-01–06; UX-06 | B-09/11, L-04 |
-| UI-10 | Shared tokens/control states, required labels, inline errors, textarea, description non-clearing and draft preservation are consistent | AC-F01-09; AC-F07-04/12; UX-07/08 | B-08/10/11, L-03 |
-| UI-11 | 360/1280px have no page overflow/clipped primary action; keyboard/focus/dialog checks pass; 768px recorded separately | NFR-06 | B-11, visual/manual checklist |
-| UI-12 | Reports render only authoritative approved fields, correct zeros/empty/retry/denial and no fake snapshot timestamp | AC-F10-01–06 | B-12, L-05, TEST-F10-05 |
-
-Visual acceptance: compare the corresponding Option E desktop/mobile image at matching width and fixture class (empty/one/multiple/long values). Human reviewer checks hierarchy, Indigo controls, surface density, navigation, form grouping, table/card readability, focus and all visible states. Approve documented API adaptations rather than pixel-diffing sample names/counts. Screenshot paths: `artifacts/sprint-3/<sha>/<role>/<screen>-<width>-<state>.png`; record reviewer/date/actual viewport/result. Pixel snapshots, if added later, cover only stable representative states; do not bulk bless screenshots to hide layout regressions.
-
-
-Foundation correction: the user approved this engineering direction. Teammate version-control review and student ownership remain pending. Apply the exact bootstrap, baseline-defect and minimal-state/reload rules in [the foundation correction](sprints/sprint-3/gate-2-contract.md#foundation-approval-corrections--2-december-2026). Actual execution logs remain separate; no test pass is implied.
+Visual acceptance compares the relevant Option E reference at the same viewport and comparable content state. Review hierarchy, controls, density, navigation, forms, data readability, focus and visible states; adapt content to authoritative API data rather than copying mockup values. Pixel snapshots, if used, cover only stable representative states and do not replace behavioral or accessibility checks.
