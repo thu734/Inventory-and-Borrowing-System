@@ -34,13 +34,14 @@ describe('F-06 active-loan display', () => {
     mocks.request.mockImplementation(async (path: string) => path === '/me/loans' ? { items: [loan] } : loan);
     render(<BorrowerWorkspace />);
     const button = await screen.findByRole('button', { name: /F06-UNIT/ });
-    const row = button.closest('li')!;
+    const row = button.closest('tr')!;
     expect(within(row).getByText('OVERDUE')).toBeVisible();
     expectBangkokDates(row);
     fireEvent.click(button);
     await screen.findByRole('heading', { name: 'Active Loan detail' });
-    const detail = await screen.findByText(`Record: ${loan.id}`);
-    const record = detail.parentElement!;
+    fireEvent.click(screen.getByText('Record identifiers'));
+    const detail = await screen.findByText(loan.id);
+    const record = detail.closest('.record-detail') as HTMLElement;
     expect(within(record).getByText('OVERDUE')).toBeVisible();
     expectBangkokDates(record);
   });
@@ -60,7 +61,7 @@ describe('F-06 active-loan display', () => {
     window.location.hash = '#loans';
     mocks.request.mockResolvedValue({ items: [{ ...loan, dueAt: '2000-01-01T00:00:00.000Z', overdue: false }] });
     render(<BorrowerWorkspace />);
-    const row = (await screen.findByRole('button', { name: /F06-UNIT/ })).closest('li')!;
+    const row = (await screen.findByRole('button', { name: /F06-UNIT/ })).closest('tr')!;
     expect(within(row).getByText('ACTIVE')).toBeVisible();
   });
 });

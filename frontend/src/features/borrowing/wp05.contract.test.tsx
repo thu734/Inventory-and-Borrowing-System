@@ -104,13 +104,15 @@ it('renders history in server order with identifiers and nullable return actor',
   expect(rows[1]).toHaveTextContent('loan-new');
   expect(rows[1]).toHaveTextContent('request-new');
   expect(rows[1]).toHaveTextContent(assetId);
-  expect(rows[1]).toHaveTextContent('Checkout actor (checkout-id)');
+  expect(rows[1]).toHaveTextContent('Checkout actor');
+  expect(within(rows[1]).getByText('Checkout Custodian ID').nextElementSibling).toHaveTextContent('checkout-id');
   expect(rows[1]).toHaveTextContent('Return Custodian not recorded');
   expect(rows[2]).toHaveTextContent('loan-old');
-  expect(rows[2]).toHaveTextContent('Return actor (return-id)');
+  expect(rows[2]).toHaveTextContent('Return actor');
+  expect(within(rows[2]).getByText('Return Custodian ID').nextElementSibling).toHaveTextContent('return-id');
   fireEvent.click(within(rows[1]).getByText('Record identifiers'));
-  expect(within(rows[1]).getByText('Loan ID: loan-new')).toBeVisible();
-  expect(within(rows[1]).getByText(`Asset ID: ${assetId}`)).toBeVisible();
+  expect(within(rows[1]).getByText('Loan ID').nextElementSibling).toHaveTextContent('loan-new');
+  expect(within(rows[1]).getByText(assetId)).toBeVisible();
 });
 
 it('offers an explicit retry when the selected equipment detail read fails', async () => {
@@ -127,7 +129,7 @@ it('offers an explicit retry when the selected equipment detail read fails', asy
   expect(await screen.findByRole('alert')).toHaveTextContent('Detail unavailable');
   fireEvent.click(screen.getByRole('button', { name: /retry.*detail/i }));
   await waitFor(() => expect(detailReads).toBe(2));
-  expect(await screen.findByRole('button', { name: 'Request REAL-1' })).toBeVisible();
+  expect(await screen.findByRole('link', { name: 'Request equipment' })).toHaveAttribute('href', `#/equipment/${assetId}/request`);
 });
 
 it('discards a delayed request detail when navigating to a newer detail', async () => {
@@ -162,7 +164,7 @@ it.each(['my-requests', 'my-loans'])('offers retry and a safe list return after 
   }));
   render(<AuthProvider><App /></AuthProvider>);
   expect(await screen.findByRole('alert')).toHaveTextContent('Resource not found.');
-  expect(screen.getByRole('button', { name: 'Back to list' })).toBeVisible();
+  expect(screen.getByRole('link', { name: task === 'my-requests' ? 'Back to My Requests' : 'Back to My Loans' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText(/REAL-1/)).toBeVisible();
   expect(reads).toBe(2);
@@ -182,7 +184,8 @@ it('discards a delayed equipment detail after navigation to another UUID', async
   render(<AuthProvider><App /></AuthProvider>);
   await waitFor(() => expect(finish).toBeDefined());
   await act(async () => { window.location.hash = `/equipment/${nextId}`; window.dispatchEvent(new HashChangeEvent('hashchange')); });
-  expect(await screen.findByRole('button', { name: 'Request NEW-UNIT' })).toBeVisible();
+  expect(await screen.findByText('NEW-UNIT')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Request equipment' })).toHaveAttribute('href', `#/equipment/${nextId}/request`);
   await act(async () => finish(reply(asset)));
-  expect(screen.queryByRole('button', { name: 'Request REAL-1' })).not.toBeInTheDocument();
+  expect(screen.queryByText('REAL-1')).not.toBeInTheDocument();
 });

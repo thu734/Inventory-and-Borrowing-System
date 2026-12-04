@@ -180,3 +180,19 @@ The remaining audit corrected implementation/status labels, Q-01 conditional wor
 Q-02 acknowledgement is now supplied by Member 2's confirmed decision. No new substantive decisions were made here: formal security/API sign-off, any alternative duplicate/competitor policy, acceptance or waiver of the catalog defect, and acceptance of incomplete accessibility/concurrency/clean-checkout checks still require explicit team/release decisions. Q-03 and remaining Q-04/Q-05 choices stay deferred. No code/test/schema/migration change is included. The plan's Q-02 status sentence is reconciled with its confirmed decision; sprint scope is unchanged. Other SRS approval labels remain subject to the security/API review caveats above.
 
 Parts A/B are internally mapped for review and Q-02 is confirmed. They are **not yet an unqualified approved Google Docs submission baseline**: reconcile the remaining security/API approval records and decide the release acceptance treatment of the UI/verification gaps first. No official Deliverable 1 handout was available in this checkout to establish exact rubric compliance.
+
+
+## F-02/F-03/F-06/F-08/F-09 presentation verification — 4 December 2026
+
+Source: Issue #106 working tree based on `17c91abed1838fc89d6348b7d472869248df8ffd`.
+
+| Targets | Actual verification | Result |
+|---|---|---|
+| UI-03/04; AC-F02-04/06; AC-F08-06–08 | `wp05.presentation.ui.test.tsx`, catalog/F08 component tests: canonical selected-UUID detail, independent detail read, eligibility, missing/outage retry, stale-response rejection, retained filters and server result ordering | PASS, local component assertions |
+| UI-07/08; AC-F03-03/04/08/09; F-06 active-Loan display | F03, F06, shell, routing and operation-recovery tests: owned list/detail, Bangkok timestamps, server overdue flags, cancellation, pending/uncertain navigation and detail-route identity | PASS, local component assertions |
+| UI-09/11; AC-F09-01–06 presentation | F09 and F08 combined refresh tests: both role projections, unchanged ordering, actor names/IDs, exact null-return fallback, loading/empty/retry and stale read protection | PASS, local component assertions |
+| Affected frontend regression | 119 tests in 11 files; zero failures/skips. `npm run typecheck`, `npm run build`, browser-module syntax and whitespace checks | PASS |
+| L-02/L-04; UI-11 | Built application in installed Chromium 159.0.8154.6 with intercepted synthetic API fixtures at 360/768/1280: populated lists/details, 128-character Asset codes, long Model/actor names, expanded UUIDs, keyboard disclosure, retained filters, read retry and 409 availability recovery. Both role histories checked; no page overflow or clipped controls | PASS, fixture-backed rendering/interactions |
+| B-03/04/06/07/09/10/11 | Existing guarded Linux CI browser scenarios, including API/rendered order and disclosed historical identifiers | NOT RUN for this working-tree version |
+
+Component and fixture-backed browser results do not establish real authentication, persistence, process-restart, concurrency or final independent acceptance. Historical verification remains unchanged.

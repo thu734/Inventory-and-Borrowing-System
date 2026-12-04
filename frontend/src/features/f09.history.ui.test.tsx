@@ -38,10 +38,16 @@ describe('F09 checkpoint history UI', () => {
     const rendered = within(table).getAllByRole('row').slice(1);
     expect(rendered.map(row => row.textContent)).toEqual([expect.stringContaining('z-id'), expect.stringContaining('a-id')]);
     fireEvent.click(within(rendered[0]).getByText('Record identifiers'));
-    expect(within(rendered[0]).getByText('Loan ID: z-id')).toBeVisible();
-    expect(within(rendered[0]).getByText('Request ID: r')).toBeVisible();
-    expect(within(rendered[0]).getByText('Asset ID: a')).toBeVisible();
-    if (role === 'CUSTODIAN') expect(within(rendered[0]).getByText('Borrower ID: b')).toBeVisible();
+    expect(within(rendered[0]).getByText('Loan ID').nextElementSibling).toHaveTextContent('z-id');
+    expect(within(rendered[0]).getByText('Request ID').nextElementSibling).toHaveTextContent('r');
+    expect(within(rendered[0]).getByText('Asset ID').nextElementSibling).toHaveTextContent('a');
+    expect(within(rendered[0]).getByText('z-id')).toBeVisible();
+    expect(within(rendered[0]).getByText('Request ID').nextElementSibling).toBeVisible();
+    expect(within(rendered[0]).getByText('Asset ID').nextElementSibling).toBeVisible();
+    if (role === 'CUSTODIAN') {
+      expect(within(rendered[0]).getByText('Borrower ID').nextElementSibling).toHaveTextContent('b');
+      expect(within(rendered[0]).getByText('Borrower ID').nextElementSibling).toBeVisible();
+    }
   });
   it.each(['BORROWER', 'CUSTODIAN'] as const)('renders mixed historical/current history safely for %s', async role => {
     const historical = { ...history, id: 'historical', returnedBy: null };
@@ -52,10 +58,12 @@ describe('F09 checkpoint history UI', () => {
     const rows = within(table).getAllByRole('row');
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent('Return Custodian not recorded');
-    expect(rows[1]).toHaveTextContent('Checkout Custodian (c)');
+    expect(rows[1]).toHaveTextContent('Checkout Custodian');
+    expect(within(rows[1]).getByText('Checkout Custodian ID').nextElementSibling).toHaveTextContent('c');
     expect(rows[1]).toHaveTextContent('02/12/2026, 10:00');
     expect(rows[1]).toHaveTextContent('Late');
-    expect(rows[2]).toHaveTextContent('Return Custodian (c)');
+    expect(rows[2]).toHaveTextContent('Return Custodian');
+    expect(within(rows[2]).getByText('Return Custodian ID').nextElementSibling).toHaveTextContent('c');
     expect(rows[2]).not.toHaveTextContent('Return Custodian not recorded');
     if (role === 'CUSTODIAN') expect(rows[1]).toHaveTextContent('Owner Name');
     else expect(table).not.toHaveTextContent('Owner Name');

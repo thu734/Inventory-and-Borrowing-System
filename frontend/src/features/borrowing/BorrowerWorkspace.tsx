@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './borrowing.css';
-import { OwnRecordsPage, type OwnRecord } from './OwnRecordsPage';
+import { RequestReviewPage } from './RequestReviewPage';
+import { MyRequestsPage, MyLoansPage, OwnRecordDetail, type OwnRecord } from './BorrowerPages';
 import { parseRoute, type Route } from '../../app/routes';
 import { CompletedHistory } from '../loans/CompletedHistory';
-import { RequestReviewPage } from './RequestReviewPage';
 
 export interface SelectedAsset { assetId: string; assetCode?: string; modelName?: string; category?: string; available?: boolean; serviceability?: string }
 interface Asset { id: string; assetCode: string; modelName: string; category: string }
@@ -130,7 +130,7 @@ export function BorrowerWorkspace({ route, active = true, reconciledRequest }: {
     const element = target === 'confirmation' ? confirmationKeep.current
       : target === 'trigger' ? cancelTriggers.current.get(triggerId.current ?? '')
       : target === 'status' ? (cancelBusy && confirmId ? confirmationProgress.current : cancellationStatus.current)
-      : target === 'refresh' ? refreshRequests.current : route && list ? document.querySelector<HTMLElement>('main h1') : recordsHeading.current;
+      : target === 'refresh' ? refreshRequests.current : route ? document.querySelector<HTMLElement>('main h1') : recordsHeading.current;
     if (element?.isConnected && !(element instanceof HTMLButtonElement && element.disabled)) {
       element.focus();
       focusRequest.current = null;
@@ -260,17 +260,17 @@ export function BorrowerWorkspace({ route, active = true, reconciledRequest }: {
     </nav>}
     {view.kind === 'history' && <CompletedHistory role="BORROWER" active={active} />}
     {view.kind === 'home' && <p>Select equipment from the catalog when available, or open your own records above.</p>}
-    {view.kind === 'request' && <RequestReviewPage selected={selected} ready={selectionReady} error={selectionError} saved={saved} busy={busy} uncertain={uncertain} permitted={!route || selected?.assetId === route.id} retry={() => setSelectionAttempt(value => value + 1)} submit={() => void submit()} showSaved={id => navigate('requests', id)} />}
+    {view.kind === 'request' && <RequestReviewPage asset={selected} ready={selectionReady && (!route || selected?.assetId === route.id)} busy={busy} uncertain={uncertain} saved={!route || selected?.assetId === route.id ? saved : undefined} loadError={selectionError} error={!route || selected?.assetId === route.id ? outcome?.error : undefined} submit={() => void submit()} retry={() => setSelectionAttempt(value => value + 1)} viewSaved={id => navigate('requests', id)} />}
     {list && !route && <h2 ref={recordsHeading} tabIndex={-1}>{isRequest ? 'My Requests' : 'My Active Loans'}</h2>}
-    {!list && view.kind.endsWith('-detail') && <h2 ref={recordsHeading} tabIndex={-1}>{isRequest ? 'Request detail' : 'Active Loan detail'}</h2>}
+    {!route && !list && view.kind.endsWith('-detail') && <h2 ref={recordsHeading} tabIndex={-1}>{isRequest ? 'Request detail' : 'Active Loan detail'}</h2>}
     <p role="status" aria-label="Cancellation update" aria-atomic="true" ref={cancellationStatus} data-operation-focus={cancelNotice ? 'true' : undefined} tabIndex={-1}
       className="cancellation-feedback">{cancelNotice}</p>
     {loading && <p role="status">Loading your records…</p>}
-    {view.kind === 'request' && outcome?.error && <p role="alert" className="error">{outcome.error}</p>}
-    {error && view.kind !== 'request' && <div><p role="alert" className="error">{error}</p><button onClick={() => setAttempt(n => n + 1)}>Try again</button>{view.kind.endsWith('-detail') && <p><button type="button" onClick={() => navigate(isRequest ? 'requests' : 'loans')}>Back to list</button></p>}</div>}
+    {error && view.kind !== 'request' && <div><p role="alert" className="error">{error}</p><button onClick={() => setAttempt(n => n + 1)}>Try again</button><div className="wp05-recovery-links"><a href={isRequest ? '#/my-requests' : '#/my-loans'}>Back to {isRequest ? 'My Requests' : 'My Loans'}</a><a href="#/history">History</a></div></div>}
     {cancelError && <div><p role="alert" className="error">{cancelError}</p><button type="button" ref={refreshRequests} onClick={() => {
       setCancelError(''); setConfirmId(null); focusRequest.current = 'records'; setAttempt(n => n + 1);
     }}>Refresh requests</button></div>}
-    {!loading && !error && (list || detail) && <OwnRecordsPage items={list ? items : undefined} detail={detail} isRequest={isRequest} navigate={id => navigate(isRequest ? 'requests' : 'loans', id)} cancelControls={cancelControls} />}
+    {!loading && !error && list && (isRequest ? <MyRequestsPage items={items} open={id => navigate('requests', id)} controls={cancelControls} /> : <MyLoansPage items={items} open={id => navigate('loans', id)} />)}
+    {!loading && !error && view.kind.endsWith('-detail') && detail && detail.id === view.id && <OwnRecordDetail row={detail} isRequest={isRequest} controls={cancelControls} back={() => navigate(isRequest ? 'requests' : 'loans')} />}
   </section>;
 }
