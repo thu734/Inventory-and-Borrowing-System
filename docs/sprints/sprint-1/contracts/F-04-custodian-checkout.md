@@ -220,3 +220,8 @@ TA approval: **P’ Tik**, **November 25, 2026**; the original email is not atta
 | TEST-F04-13 / AC-F04-13 | Barrier-controlled PostgreSQL | One PENDING request; valid owner cancellation and Custodian checkout | Execute both transactions concurrently | Exactly one succeeds: CANCELLED with cancelledAt/no Loan or FULFILLED with fulfilledAt/one active Loan. Loser returns 409 and cannot alter winner state. |
 
 Historical Part A revision metadata (status at drafting, before PR #74 approval and PR #76 implementation): previous F-04 version **1.1**; revised version **1.2**; revision date **November 25, 2026**; reason **Approved Lab 7 request-lifecycle change, Issue #71**; TA approval **P’ Tik**; reviewer **Pending**; implementation **Not started**; review status **Pending teammate review**.
+
+
+### Sprint 3 WP-06 working-tree UI / STS
+
+The proposed Custodian Requests list/detail uses the existing checkout API and workspace operation owner. `wp06.pages.test.tsx` covers list/detail navigation and `wp06.recovery.test.tsx` covers uncertain and single-flight checkout; the guarded browser B-05 exercises the real confirmation and transaction. Shared-shell owner review and final integrated acceptance remain pending.

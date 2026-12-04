@@ -83,3 +83,8 @@ Models may be edited while Assets exist without breaking references. No model/As
 ## Definition of Done
 
 Q-04 inventory decisions formally confirmed; versioned contract/STS reviewed; API/UI/persistence integration implemented; authorization, validation, references, serviceability, retirement, concurrency and rollback PostgreSQL tests pass; regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded. No implementation or execution evidence is claimed now.
+
+
+### Sprint 3 WP-06 working-tree UI / STS
+
+The proposed inventory adapter has separate Asset and Model list, create and edit presentations. `wp06.pages.test.tsx`, `wp06.reference.test.tsx` and `f07.ui.test.tsx` cover form and reference-read behavior; guarded B-08 exercises inventory persistence and conflicts. Shared-shell owner review and final integrated acceptance remain pending.

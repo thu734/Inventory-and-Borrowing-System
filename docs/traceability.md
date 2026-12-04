@@ -196,3 +196,10 @@ Source: Issue #106 working tree based on `17c91abed1838fc89d6348b7d472869248df8f
 | B-03/04/06/07/09/10/11 | Existing guarded Linux CI browser scenarios, including API/rendered order and disclosed historical identifiers | NOT RUN for this working-tree version |
 
 Component and fixture-backed browser results do not establish real authentication, persistence, process-restart, concurrency or final independent acceptance. Historical verification remains unchanged.
+
+
+### Sprint 3 WP-06 working-tree trace
+
+F-04 checkout: `custodian.ui.test.tsx`, `wp06.recovery.test.tsx`, guarded B-05. F-05 returns: `f05.ui.test.tsx`, `wp06.recovery.test.tsx`, guarded B-07. F-07 inventory: `f07.ui.test.tsx`, `wp06.pages.test.tsx`, `wp06.reference.test.tsx`, guarded B-08. These are mappings, not a final integrated acceptance or independent UAT claim; Member 6 shared-shell review and manual visual acceptance remain pending.
+
+Working-tree verification: `npm run test:ui` 220 passed; `npm run typecheck -w frontend` and `npm run build -w frontend` passed; `npm run test:unit` 27 passed; `npm run test:api` 21 passed; `npm run test -w backend -- tests/f04.api.test.ts tests/f05.api.test.ts tests/f07.api.test.ts` ran the existing F-04 API file (16 passed; no matching F-05/F-07 API files); `npm run test:postgres` passed 186 tests (175 PostgreSQL and 11 migration/rollout), with zero failures or skips; `node scripts/e2e/startup-probe.mjs --baseline-no-artifacts` passed B-01?B-11, with no saved screenshots, traces or videos. These results apply to the uncommitted working tree; owner review and manual acceptance remain pending.

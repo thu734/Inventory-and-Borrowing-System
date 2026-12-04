@@ -12,26 +12,46 @@ async function selectTask(page, name) {
   await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
 }
 
+async function verifyCustodianDialog(page, trigger, name) {
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name });
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  const confirm = dialog.getByRole('button', { name: /Confirm (checkout|return)/ });
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(cancel, 'safe action has initial focus').toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(cancel, 'safe action regains focus with Shift+Tab').toBeFocused();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
+  await expect(cancel, 'outside pointer interaction retains safe focus').toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+}
+
 const route = async (page, path) => page.evaluate(async path => {
   const response = await fetch(`/api/v1${path}`);
   return { status: response.status, body: await response.json() };
 }, path);
 
-export async function runBaseline(password, db, verifyOwners) {
+export async function runBaseline(password, db, verifyOwners, { artifacts = true } = {}) {
   const results = [];
   const browser = await chromium.launch({ headless: true });
   let currentCase = 'setup', contextNumber = 0;
-  await mkdir('.playwright-private/baseline-evidence', { recursive: true });
+  if (artifacts) await mkdir('.playwright-private/baseline-evidence', { recursive: true });
   const newContext = async viewport => {
     const context = await browser.newContext({ viewport });
-    await context.tracing.start({ screenshots: true, snapshots: true });
+    if (artifacts) await context.tracing.start({ screenshots: true, snapshots: true });
     const close = context.close.bind(context);
     const evidence = `.playwright-private/baseline-evidence/${currentCase}-${++contextNumber}`;
     context.close = async () => {
       try {
         const page = context.pages()[0];
-        if (page && !page.isClosed()) await page.screenshot({ path: `${evidence}.png` });
-        await context.tracing.stop({ path: `${evidence}.zip` });
+        if (artifacts && page && !page.isClosed()) await page.screenshot({ path: `${evidence}.png` });
+        if (artifacts) await context.tracing.stop({ path: `${evidence}.zip` });
       } finally { await close(); }
     };
     return context;
@@ -276,7 +296,7 @@ export async function runBaseline(password, db, verifyOwners) {
         await selectTask(c.page, 'Requests');
         const card = c.page.locator('article').filter({ hasText: selected.id });
         await expect(card).toContainText('Demo Borrower');
-        await card.getByRole('button', { name: 'Checkout', exact: true }).click();
+        await verifyCustodianDialog(c.page, card.getByRole('button', { name: 'Checkout', exact: true }), 'Confirm checkout of E2E-B05');
         const response = c.page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/custodian/borrow-requests/${selected.id}/checkout` && r.request().method() === 'POST');
         await card.getByRole('button', { name: 'Confirm checkout' }).click();
         expect((await response).status()).toBe(201);
@@ -367,7 +387,7 @@ export async function runBaseline(password, db, verifyOwners) {
         await selectTask(c.page, 'Loans');
         for (const { asset, loan } of records) {
           const row = c.page.locator('li').filter({ hasText: loan.id });
-          await row.getByRole('button', { name: 'Return', exact: true }).click();
+          await verifyCustodianDialog(c.page, row.getByRole('button', { name: 'Return', exact: true }), `Confirm return of ${asset.assetCode}`);
           const response = c.page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/custodian/loans/${loan.id}/return` && r.request().method() === 'POST');
           await row.getByRole('button', { name: 'Confirm return' }).click();
           expect((await response).status()).toBe(200);
@@ -399,6 +419,8 @@ export async function runBaseline(password, db, verifyOwners) {
       try {
         await login(c.page, 'custodian@example.test', 'Demo Custodian');
         await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Equipment Models', exact: true }).click();
+        await c.page.getByRole('button', { name: 'Add Model' }).click();
         const modelForm = c.page.getByRole('form', { name: 'Create Model' });
         const assetForm = c.page.getByRole('form', { name: 'Register Asset' });
         await modelForm.getByRole('button', { name: 'Create Model' }).click();
@@ -407,9 +429,13 @@ export async function runBaseline(password, db, verifyOwners) {
         await modelForm.getByLabel('Category').fill('E2E B08');
         await selectTask(c.page, 'Equipment');
         await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Equipment Models', exact: true }).click();
+        await c.page.getByRole('button', { name: 'Add Model' }).click();
         await expect(modelForm.getByLabel('Model name')).toHaveValue('E2E B08 Model');
         await expect(modelForm.getByLabel('Category')).toHaveValue('E2E B08');
         await modelForm.getByRole('button', { name: 'Create Model' }).click();
+        await c.page.getByRole('button', { name: 'Physical Assets', exact: true }).click();
+        await c.page.getByRole('button', { name: 'Add Asset' }).click();
         await expect(assetForm.getByRole('option', { name: 'E2E B08 Model (E2E B08)' })).toHaveCount(1);
         const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'E2E B08 Model', category: 'E2E B08' } });
         await assetForm.getByLabel('Equipment Model').selectOption(model.id);
@@ -421,12 +447,14 @@ export async function runBaseline(password, db, verifyOwners) {
         await selectTask(c.page, 'Equipment');
         await expect(c.page.getByRole('region', { name: 'Equipment Catalog' }).locator('li').filter({ hasText: 'E2E-B08-ASSET' })).toHaveCount(1);
         await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Add Asset' }).click();
         await assetForm.getByLabel('Equipment Model').selectOption(model.id);
         await assetForm.getByLabel('Asset code').fill('E2E-B08-ASSET');
         const duplicate = c.page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/assets' && r.request().method() === 'POST');
         await assetForm.getByRole('button', { name: 'Register Asset' }).click();
         expect((await duplicate).status()).toBe(409);
         await expect(assetForm.getByLabel('Asset code')).toHaveValue('E2E-B08-ASSET');
+        await c.page.getByRole('button', { name: 'Physical Assets', exact: true }).click();
         await c.page.getByRole('button', { name: 'Edit Asset E2E-B08-ASSET' }).click();
         const edit = c.page.getByRole('form', { name: 'Edit Asset' });
         await expect(edit).toContainText('Immutable Asset code: E2E-B08-ASSET');
@@ -435,12 +463,14 @@ export async function runBaseline(password, db, verifyOwners) {
         await edit.getByRole('button', { name: 'Save Asset' }).click();
         await expect.poll(async () => (await db.asset.findUniqueOrThrow({ where: { id: asset.id } })).serviceability).toBe('MAINTENANCE');
         await expect(edit).toHaveCount(0);
+        await c.page.getByRole('button', { name: 'Equipment Models', exact: true }).click();
         await c.page.getByRole('button', { name: 'Edit Model E2E B08 Model', exact: true }).click();
         const editModel = c.page.getByRole('form', { name: 'Edit Model' });
         await editModel.getByLabel('Description (optional on creation)').fill('E2E updated description');
         await editModel.getByRole('button', { name: 'Save Model' }).click();
         await expect.poll(async () => (await db.equipmentModel.findUniqueOrThrow({ where: { id: model.id } })).description).toBe('E2E updated description');
         await expect(editModel).toHaveCount(0);
+        await c.page.getByRole('button', { name: 'Physical Assets', exact: true }).click();
         await c.page.getByRole('button', { name: 'Edit Asset E2E-RETURNED', exact: true }).click();
         const historical = c.page.getByRole('form', { name: 'Edit Asset' });
         await historical.getByLabel('Equipment Model').selectOption(model.id);
@@ -449,6 +479,7 @@ export async function runBaseline(password, db, verifyOwners) {
         expect((await reassign).status()).toBe(409);
         const existing = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-RETURNED' } });
         expect(existing.equipmentModelId).not.toBe(model.id);
+        await c.page.getByRole('button', { name: 'Physical Assets', exact: true }).click();
         await c.page.getByRole('button', { name: 'Retire E2E-ACTIVE', exact: true }).click();
         const retireConflict = c.page.waitForResponse(r => /\/api\/v1\/assets\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
         await c.page.getByRole('button', { name: 'Confirm retirement' }).click();
@@ -580,14 +611,14 @@ export async function runBaseline(password, db, verifyOwners) {
       const checkedOutAt = new Date('2026-01-01T00:00:00Z');
       const request = await db.borrowRequest.create({ data: { borrowerId: borrower.id, assetId: activeAsset.id, status: 'FULFILLED', fulfilledAt: checkedOutAt } });
       await db.loan.create({ data: { borrowRequestId: request.id, borrowerId: borrower.id, assetId: activeAsset.id, checkedOutById: custodian.id, checkedOutAt, dueAt: new Date('2026-01-08T00:00:00Z') } });
-      await mkdir('.playwright-private/baseline-screenshots', { recursive: true });
+      if (artifacts) await mkdir('.playwright-private/baseline-screenshots', { recursive: true });
       for (const width of [1280, 360, 768]) {
         const context = await newContext({ width, height: 900 });
         const page = await context.newPage();
         const check = async name => {
           const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
           expect(dimensions.width, `${name} at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
-          await page.screenshot({ path: `.playwright-private/baseline-screenshots/${name}-${width}.png` });
+          if (artifacts) await page.screenshot({ path: `.playwright-private/baseline-screenshots/${name}-${width}.png` });
         };
         const checkHistoryScroll = async () => {
           const scroll = page.getByRole('region', { name: 'Scroll completed history' });
@@ -650,6 +681,8 @@ export async function runBaseline(password, db, verifyOwners) {
           await selectTask(page, 'Inventory');
           await page.getByRole('heading', { name: 'Inventory', level: 1 }).scrollIntoViewIfNeeded();
           await check('custodian-inventory');
+          await page.getByRole('button', { name: 'Equipment Models', exact: true }).click();
+          await page.getByRole('button', { name: 'Add Model' }).click();
           const modelForm = page.getByRole('form', { name: 'Create Model' });
           await modelForm.getByRole('button', { name: 'Create Model' }).click();
           await expect(modelForm.getByLabel('Model name')).toHaveAttribute('aria-invalid', 'true');
@@ -659,7 +692,7 @@ export async function runBaseline(password, db, verifyOwners) {
           const loan = page.getByRole('region', { name: 'Active Loans' }).locator('li').filter({ hasText: 'E2E-B11-ACTIVE' });
           const returnTrigger = loan.getByRole('button', { name: 'Return', exact: true });
           await returnTrigger.click();
-          await expect(loan.getByRole('button', { name: 'Confirm return' })).toBeFocused();
+          await expect(loan.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
           await check('custodian-confirmation');
           await loan.getByRole('button', { name: 'Cancel', exact: true }).click();
           await expect(returnTrigger).toBeFocused();

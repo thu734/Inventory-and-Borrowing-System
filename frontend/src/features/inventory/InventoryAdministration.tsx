@@ -17,6 +17,7 @@ interface Asset {
   available: boolean;
 }
 const states = ['SERVICEABLE', 'MAINTENANCE', 'RETIRED'] as const;
+export type InventoryPage = { kind: 'assets' | 'models' | 'asset-new' | 'model-new' } | { kind: 'asset-edit' | 'model-edit'; id: string };
 
 // Shared by create/edit Model forms; only explicitly changed PATCH fields are sent.
 function ModelForm({
@@ -252,11 +253,15 @@ function AssetForm({
 export function InventoryAdministration({
   active,
   onChanged,
-  visible = true
+  visible = true,
+  page,
+  onNavigate
 }: {
   active: boolean;
   visible?: boolean;
   onChanged?: () => void;
+  page?: InventoryPage;
+  onNavigate?: (page: InventoryPage) => void;
 }) {
   const { session, retry } = useAuth();
   const [models, setModels] = useState<Model[]>([]),
@@ -269,6 +274,7 @@ export function InventoryAdministration({
     [notice, setNotice] = useState('');
   const [editModel, setEditModel] = useState<Model | undefined>(),
     [editAsset, setEditAsset] = useState<Asset | undefined>();
+  const modelDraft = useRef<Model | undefined>(undefined), assetDraft = useRef<Asset | undefined>(undefined);
   const [retire, setRetire] = useState<{
     asset: Asset;
     body: Record<string, string>;
@@ -282,6 +288,7 @@ export function InventoryAdministration({
   async function load(reconcile = false) {
     const version = ++generation.current;
     setLoading(true);
+    setLoaded(false);
     try {
       const [m, a] = await Promise.all([
         request<{ items: Model[] }>('/equipment-models'),
@@ -349,12 +356,15 @@ export function InventoryAdministration({
       setRetire(null);
       setEditModel(undefined);
       setEditAsset(undefined);
+      if (key === 'edit-model') modelDraft.current = undefined;
+      if (key === 'edit-asset' || key === 'retire') assetDraft.current = undefined;
       onChanged?.();
       const fresh = await load();
       if (!fresh)
         setNotice(
           'Inventory saved. Refresh failed; use Refresh Inventory to load the saved state.'
         );
+      if (page) onNavigate?.({ kind: key.includes('model') ? 'models' : 'assets' });
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) retry();
@@ -378,11 +388,18 @@ export function InventoryAdministration({
     }
   }
   const blocked = !!pending || uncertain || loading;
+  const pageModel = page?.kind === 'model-edit' ? models.find(item => item.id === page.id) : undefined;
+  const pageAsset = page?.kind === 'asset-edit' ? assets.find(item => item.id === page.id) : undefined;
+  if (pageModel) modelDraft.current = pageModel;
+  if (pageAsset) assetDraft.current = pageAsset;
+  const selectedModel = page ? pageModel ?? modelDraft.current : editModel ?? modelDraft.current;
+  const selectedAsset = page ? pageAsset ?? assetDraft.current : editAsset ?? assetDraft.current;
   return (
     <section className="inventory-administration" aria-labelledby="inventory-heading">
       <h3 id="inventory-heading" tabIndex={-1}>
         Inventory Administration
       </h3>
+      {page && <nav aria-label="Inventory sections"><button type="button" onClick={() => onNavigate?.({ kind: 'assets' })}>Physical Assets</button><button type="button" onClick={() => onNavigate?.({ kind: 'models' })}>Equipment Models</button></nav>}
       <p>
         Models describe equipment types. Each Asset is one tagged physical unit. Availability is
         calculated from serviceability and active Loans.
@@ -407,47 +424,60 @@ export function InventoryAdministration({
         </p>
       )}
       <div className="inventory-forms">
+        <div hidden={!!page && page.kind !== 'model-new'}>
         <ModelForm
           blocked={blocked}
           saving={pending === 'create-model'}
           save={(body) => mutate('/equipment-models', body, 'create-model')}
+          cancel={page ? () => onNavigate?.({ kind: 'models' }) : undefined}
         />
+        </div>
+        <div hidden={!!page && page.kind !== 'asset-new'}>
         <AssetForm
           models={models}
-          blocked={blocked}
+          blocked={blocked || !loaded}
           saving={pending === 'create-asset'}
           save={(body) => mutate('/assets', body, 'create-asset')}
+          cancel={page ? () => onNavigate?.({ kind: 'assets' }) : undefined}
         />
+        </div>
       </div>
-      {editModel && (
+      {selectedModel && (
+        <div hidden={!!page && (page.kind !== 'model-edit' || page.id !== selectedModel.id)}>
         <ModelForm
-          key={editModel.id}
-          value={editModel}
+          key={selectedModel.id}
+          value={selectedModel}
           blocked={blocked}
           saving={pending === 'edit-model'}
-          cancel={() => setEditModel(undefined)}
-          save={(body) => mutate(`/equipment-models/${editModel.id}`, body, 'edit-model', 'PATCH')}
+          cancel={() => { modelDraft.current = undefined; if (page) onNavigate?.({ kind: 'models' }); else setEditModel(undefined); }}
+          save={(body) => mutate(`/equipment-models/${selectedModel.id}`, body, 'edit-model', 'PATCH')}
         />
+        </div>
       )}
-      {editAsset && (
+      {selectedAsset && (
+        <div hidden={!!page && (page.kind !== 'asset-edit' || page.id !== selectedAsset.id)}>
         <AssetForm
-          key={editAsset.id}
-          value={editAsset}
+          key={selectedAsset.id}
+          value={selectedAsset}
           models={models}
-          blocked={blocked}
+          blocked={blocked || !loaded}
           saving={pending === 'edit-asset'}
-          cancel={() => setEditAsset(undefined)}
+          cancel={() => { assetDraft.current = undefined; if (page) onNavigate?.({ kind: 'assets' }); else setEditAsset(undefined); }}
           save={(body) => {
             if (body.serviceability === 'RETIRED') {
               retireTrigger.current = document.activeElement as HTMLButtonElement;
-              setRetire({ asset: editAsset, body });
+              setRetire({ asset: selectedAsset, body });
               return Promise.resolve(false);
             }
-            return mutate(`/assets/${editAsset.id}`, body, 'edit-asset', 'PATCH');
+            return mutate(`/assets/${selectedAsset.id}`, body, 'edit-asset', 'PATCH');
           }}
         />
+        </div>
       )}
+      {page && loaded && ((page.kind === 'asset-edit' && !pageAsset) || (page.kind === 'model-edit' && !pageModel)) && <p role="alert">Record not found. Refresh Inventory to retry.</p>}
+      <div hidden={!!page && page.kind !== 'models'}>
       <h4>Equipment Models</h4>
+      {page && <button type="button" onClick={() => onNavigate?.({ kind: 'model-new' })}>Add Model</button>}
       {loaded && !models.length && <p>No Models yet.</p>}
       <ul className="inventory-list">
         {models.map((m) => (
@@ -459,6 +489,7 @@ export function InventoryAdministration({
               type="button"
               disabled={blocked}
               onClick={() => {
+                if (page) { onNavigate?.({ kind: 'model-edit', id: m.id }); return; }
                 setEditModel(m);
                 setEditAsset(undefined);
               }}
@@ -468,7 +499,10 @@ export function InventoryAdministration({
           </li>
         ))}
       </ul>
+      </div>
+      <div hidden={!!page && page.kind !== 'assets'}>
       <h4>Tagged Assets</h4>
+      {page && <button type="button" onClick={() => onNavigate?.({ kind: 'asset-new' })}>Add Asset</button>}
       {loaded && !assets.length && <p>No Assets yet.</p>}
       <ul className="inventory-list">
         {assets.map((a) => (
@@ -483,6 +517,7 @@ export function InventoryAdministration({
               type="button"
               disabled={blocked}
               onClick={() => {
+                if (page) { onNavigate?.({ kind: 'asset-edit', id: a.id }); return; }
                 setEditAsset(a);
                 setEditModel(undefined);
               }}
@@ -502,6 +537,7 @@ export function InventoryAdministration({
           </li>
         ))}
       </ul>
+      </div>
       {retire && (
         <div role="group" aria-label={`Retire ${retire.asset.assetCode}?`}>
           <p>

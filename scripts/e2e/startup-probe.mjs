@@ -6,7 +6,7 @@ import { assertCleanEnvironment, assertOrigin, assertDatabaseTarget, assertPortF
 import { assertListenerOwned, listeners } from './listeners.mjs';
 
 const mode = process.argv[2];
-if (process.argv.length !== 3 || !['--probe', '--fail-after-ready', '--hold', '--smoke', '--fail-after-fixtures', '--hold-after-smoke', '--baseline'].includes(mode)) throw new Error('Invalid E2E runner mode');
+if (process.argv.length !== 3 || !['--probe', '--fail-after-ready', '--hold', '--smoke', '--fail-after-fixtures', '--hold-after-smoke', '--baseline', '--baseline-no-artifacts'].includes(mode)) throw new Error('Invalid E2E runner mode');
 assertCleanEnvironment(process.env);
 assertOrigin('http://127.0.0.1:5173');
 await assertPortFree(3000);
@@ -90,7 +90,7 @@ try {
     while (!interrupted) await delay(100);
     throw new Error('Interrupted after ownership verification');
   }
-  if (['--smoke', '--fail-after-fixtures', '--hold-after-smoke', '--baseline'].includes(mode)) {
+  if (['--smoke', '--fail-after-fixtures', '--hold-after-smoke', '--baseline', '--baseline-no-artifacts'].includes(mode)) {
     const { PrismaClient } = await import('@prisma/client');
     prisma = new PrismaClient({ datasources: { db: { url } } });
     const verify = async () => {
@@ -119,9 +119,9 @@ try {
     await createFixtures(prisma, fixturePassword);
     if (mode === '--fail-after-fixtures') throw new Error('Controlled failure after fixtures');
     await verify();
-    if (mode === '--baseline') {
+    if (mode === '--baseline' || mode === '--baseline-no-artifacts') {
       const { runBaseline } = await import('./baseline.mjs');
-      const results = await runBaseline(fixturePassword, prisma, verify);
+      const results = await runBaseline(fixturePassword, prisma, verify, { artifacts: mode === '--baseline' });
       if (results.length !== 11) throw new Error('Baseline must execute all eleven required cases');
       if (results.some(result => result.status !== 'PASS')) throw new Error('One or more implemented baseline cases failed');
       console.log('All B-01–B-11 automated baseline scenarios passed; manual visual review remains required.');
