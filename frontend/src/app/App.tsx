@@ -64,7 +64,7 @@ function TaskShell({ route, role }: { route: Route; role: 'BORROWER' | 'CUSTODIA
   const equipment = valid && route.task === 'equipment' && !route.request;
   const borrower = valid && role === 'BORROWER' && (!!route.request || ['my-requests', 'my-loans', 'history'].includes(route.task ?? ''));
   const custodian = valid && role === 'CUSTODIAN' && ['requests', 'loans', 'inventory', 'history'].includes(route.task ?? '');
-  const title = forbidden ? 'Forbidden' : route.state === 'not-found' ? 'Not found' : route.task === 'reports' ? 'Reports' : route.request ? 'Request equipment' : taskNames[route.task ?? 'equipment'];
+  const title = forbidden ? 'Forbidden' : route.state === 'not-found' ? 'Not found' : route.task === 'reports' ? 'Reports' : route.request ? 'Request selected Asset' : route.task === 'equipment' ? (route.id ? 'Equipment details' : 'Equipment') : route.id && route.task === 'my-requests' ? 'Request detail' : route.id && route.task === 'my-loans' ? 'Active Loan detail' : taskNames[route.task ?? 'equipment'];
   useLayoutEffect(() => {
     const path = route.state === 'login' ? '/equipment' : route.path;
     if (window.location.hash !== `#${path}`) window.history.replaceState(null, '', `#${path}`);
@@ -79,8 +79,8 @@ function TaskShell({ route, role }: { route: Route; role: 'BORROWER' | 'CUSTODIA
     {forbidden ? <Feedback title="Access restricted" error><p>This task is not available for your role.</p><a href="#/equipment">Back to Equipment</a></Feedback>
       : route.state === 'not-found' ? <Feedback title="Invalid link" error><p>This page does not exist. Check the link or return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback>
       : route.task === 'reports' ? <Feedback title="Reports unavailable"><p>The reporting page is not available yet. Please return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback> : null}
-    {(equipment || visited.equipment) && <div hidden={!equipment} className="bb-task-panel"><EquipmentCatalog canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} active={equipment} detailId={equipment ? route.id : undefined} /></div>}
-    {(borrower || visited.borrower) && <div hidden={!borrower} className="bb-task-panel"><BorrowerWorkspace route={route} active={borrower} /></div>}
+    {(equipment || visited.equipment) && <div hidden={!equipment} className="bb-task-panel wp05-page-surface"><EquipmentCatalog routed canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} active={equipment} detailId={equipment ? route.id : undefined} /></div>}
+    {(borrower || visited.borrower) && <div hidden={!borrower} className="bb-task-panel wp05-page-surface"><BorrowerWorkspace route={route} active={borrower} /></div>}
     {(custodian || visited.custodian) && <div hidden={!custodian} className="bb-task-panel"><CustodianWorkspace task={custodian ? route.task : undefined} active={custodian} detailId={custodian ? route.id : undefined} onCheckout={changed} onReturned={changed} onInventoryChanged={changed} /></div>}
   </>;
 }

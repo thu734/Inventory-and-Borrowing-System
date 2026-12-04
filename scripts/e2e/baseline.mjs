@@ -165,14 +165,26 @@ export async function runBaseline(password, db, verifyOwners) {
         await expect(row.getByRole('button', { name: 'Request E2E-PENDING' })).toBeVisible();
         const asset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-PENDING' } });
         const detail = a.page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/assets/${asset.id}` && response.request().method() === 'GET');
-        await row.getByRole('button', { name: 'View Details' }).click();
+        await row.getByRole('link', { name: 'View Details' }).click();
         expect((await detail).status()).toBe(200);
         await expect(a.page.getByRole('region', { name: 'Equipment details' })).toContainText('E2E-PENDING');
+        expect(new URL(a.page.url()).hash).toBe(`#/equipment/${asset.id}`);
+        await expect(a.page.getByRole('searchbox')).toHaveCount(0);
+        await a.page.getByRole('link', { name: 'Back to equipment' }).click();
+        await expect(a.page.getByLabel('Search equipment')).toHaveValue('e2e-pending');
+        await expect(a.page.getByLabel('Category', { exact: true })).toHaveValue('E2E');
         await a.page.getByLabel('Category', { exact: true }).fill('Not E2E');
         await a.page.getByRole('button', { name: 'Search', exact: true }).click();
         await expect(a.page.getByText('No equipment matches your filters.')).toBeVisible();
         await a.page.getByRole('button', { name: 'Clear filters' }).click();
         await expect(a.page.getByLabel('Search equipment')).toHaveValue('');
+        const ordered = await route(a.page, '/assets');
+        expect(ordered.status).toBe(200);
+        const persistedOrder = await db.asset.findMany({ orderBy: [{ assetCode: 'asc' }, { id: 'asc' }], select: { id: true } });
+        expect(ordered.body.data.items.map(item => item.id)).toEqual(persistedOrder.map(item => item.id));
+        const detailLinks = catalog.getByRole('link', { name: 'View Details' });
+        await expect(detailLinks).toHaveCount(ordered.body.data.items.length);
+        expect(await detailLinks.evaluateAll(links => links.map(link => link.hash.split('/').pop()))).toEqual(ordered.body.data.items.map(item => item.id));
         await expect(catalog.getByRole('button', { name: 'Request E2E-RETIRED' })).toHaveCount(0);
         await expect(custodian.page.getByRole('button', { name: 'Request E2E-PENDING' })).toHaveCount(0);
         await a.page.getByLabel('Search equipment').fill('e2e fixture model');
@@ -495,6 +507,15 @@ export async function runBaseline(password, db, verifyOwners) {
         await selectTask(custodian.page, 'History');
         await expect(custodian.page.getByRole('table', { name: 'Completed History' })).toContainText('E2E-RETURNED');
         await expect(custodian.page.getByRole('table', { name: 'Completed History' })).toContainText('Return Custodian not recorded');
+        for (const page of [b.page, custodian.page]) {
+          const historicalRow = page.getByRole('table', { name: 'Completed History' }).getByRole('row').filter({ hasText: returned.id });
+          const disclosure = historicalRow.getByText('Record identifiers', { exact: true });
+          await disclosure.focus(); await page.keyboard.press('Enter');
+          await expect(historicalRow.getByText(returned.id, { exact: true })).toBeVisible();
+          await expect(historicalRow.getByText(returned.borrowRequestId, { exact: true })).toBeVisible();
+          await expect(historicalRow.getByText(returned.asset.id, { exact: true })).toBeVisible();
+          await expect(historicalRow).toContainText('Return Custodian not recorded');
+        }
         await empty.page.route('**/api/v1/me/loan-history', route => route.abort());
         await selectTask(empty.page, 'History');
         await expect(empty.page.getByRole('button', { name: 'Retry history' })).toBeVisible();
@@ -581,7 +602,7 @@ export async function runBaseline(password, db, verifyOwners) {
           await expect(page.locator(':focus-visible')).toHaveCount(1);
           await check('auth');
           await login(page, 'borrower@example.test', 'Demo Borrower');
-          await expect(page.getByRole('heading', { name: 'Equipment Catalog' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Equipment', level: 1 })).toBeVisible();
           await expect(page.getByRole('button', { name: `Request ${longCode}` })).toBeVisible();
           await check('borrower-catalog');
           await page.getByRole('button', { name: `Request ${longCode}` }).click();
@@ -594,9 +615,13 @@ export async function runBaseline(password, db, verifyOwners) {
             await selectTask(page, button);
             await page.getByRole('heading', { name: heading, exact: true, level: 1 }).scrollIntoViewIfNeeded();
             await check(label);
-            if (button === 'History') await checkHistoryScroll();
+            if (button === 'History') {
+              await checkHistoryScroll();
+              const disclosure = page.getByText('Record identifiers', { exact: true }).first();
+              if (await disclosure.count()) { await disclosure.focus(); await page.keyboard.press('Enter'); await check('borrower-history-identifiers'); }
+            }
             if (button === 'My Requests') {
-              const pending = page.getByRole('region', { name: 'Your borrowing records' }).locator('li').filter({ hasText: 'E2E-PENDING' });
+              const pending = page.getByRole('table', { name: 'My Requests' }).getByRole('row').filter({ hasText: 'E2E-PENDING' });
               const trigger = pending.getByRole('button', { name: 'Cancel request', exact: true });
               await trigger.click();
               await expect(page.getByRole('heading', { name: 'Cancel request for E2E-PENDING?' })).toBeFocused();
@@ -630,6 +655,8 @@ export async function runBaseline(password, db, verifyOwners) {
           await page.getByRole('heading', { name: 'History', level: 1 }).scrollIntoViewIfNeeded();
           await check('custodian-history');
           await checkHistoryScroll();
+          const disclosure = page.getByText('Record identifiers', { exact: true }).first();
+          if (await disclosure.count()) { await disclosure.focus(); await page.keyboard.press('Enter'); await check('custodian-history-identifiers'); }
         } finally { await context.close(); }
       }
     });
