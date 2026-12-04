@@ -19,7 +19,7 @@ interface AssetListResponse {
   items: Asset[];
 }
 
-export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true, detailId }: { canBorrow: boolean; refreshVersion?: number; active?: boolean; detailId?: string }) {
+export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true, detailId, focusedNavigation = false }: { canBorrow: boolean; refreshVersion?: number; active?: boolean; detailId?: string; focusedNavigation?: boolean }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const catalogSnapshot = useRef({ version: 0, items: [] as Asset[] });
   const [loading, setLoading] = useState(true);
@@ -147,7 +147,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true,
         <div><label htmlFor="catalog-query">Search equipment</label>
           <input id="catalog-query" ref={searchInput} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} /></div>
         <div><label htmlFor="catalog-category">Category</label>
-          <input id="catalog-category" maxLength={80} value={category} onChange={event => setCategory(event.target.value)} /></div>
+          <input id="catalog-category" aria-describedby="catalog-category-help" maxLength={80} value={category} onChange={event => setCategory(event.target.value)} /><small id="catalog-category-help">Enter an exact category.</small></div>
         <div><label htmlFor="catalog-availability">Availability</label>
           <select id="catalog-availability" value={availability} onChange={event => setAvailability(event.target.value)}>
             <option value="">All</option><option value="true">Available only</option><option value="false">Unavailable only</option>
@@ -203,7 +203,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true,
                 {asset.available ? 'Available' : 'Unavailable'}
               </p>
 
-              <button
+              {focusedNavigation ? <a href={`#/equipment/${asset.id}`}>View Details</a> : <button
                 type="button"
                 className="secondary-button"
                 onClick={() => void viewDetails(asset.id)}
@@ -212,7 +212,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true,
                 {selected?.id === asset.id
                   ? 'Hide Details'
                   : 'View Details'}
-              </button>
+              </button>}
 
 {canBorrow && asset.available && (
   <button

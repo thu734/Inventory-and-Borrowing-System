@@ -38,18 +38,19 @@ export function CompletedHistory({ role, refreshVersion = 0, active = true }: { 
     {error && <div><p role="alert">{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Retry history</button></div>}
     {!loading && !error && (items.length === 0 ? <p>No completed Loans.</p> :
       <div role="region" aria-label="Scroll completed history" tabIndex={0} style={{ overflowX: 'auto' }}><table aria-label="Completed History">
-        <thead><tr><th scope="col">Loan ID</th><th scope="col">Request ID</th><th scope="col">Asset ID</th><th scope="col">Asset code</th><th scope="col">Model</th><th scope="col">Category</th>
+        <thead><tr><th scope="col">Asset code</th><th scope="col">Model</th><th scope="col">Category</th>
           {role === 'CUSTODIAN' && <th scope="col">Borrower</th>}
           <th scope="col">Checked out (Bangkok time)</th><th scope="col">Due (Bangkok time)</th>
           <th scope="col">Returned (Bangkok time)</th><th scope="col">Return status</th>
-          <th scope="col">Checked out by</th><th scope="col">Returned by</th></tr></thead>
+          <th scope="col">Checked out by</th><th scope="col">Returned by</th><th scope="col">Identifiers</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
-          <td>{item.id}</td><td>{item.borrowRequestId}</td><td>{item.asset.id}</td><td>{item.asset.assetCode}</td><td>{item.asset.modelName}</td><td>{item.asset.category}</td>
+          <td>{item.asset.assetCode}</td><td>{item.asset.modelName}</td><td>{item.asset.category}</td>
           {role === 'CUSTODIAN' && <td>{item.borrower ? `${item.borrower.displayName} (${item.borrower.id})` : 'Unavailable'}</td>}
           <td><time dateTime={item.checkedOutAt}>{formatBangkok(item.checkedOutAt)}</time></td>
           <td><time dateTime={item.dueAt}>{formatBangkok(item.dueAt)}</time></td>
           <td><time dateTime={item.returnedAt}>{formatBangkok(item.returnedAt)}</time></td>
           <td>{item.returnedLate ? 'Late' : 'On time'}</td><td>{item.checkedOutBy.displayName} ({item.checkedOutBy.id})</td><td>{item.returnedBy ? `${item.returnedBy.displayName} (${item.returnedBy.id})` : 'Return Custodian not recorded'}</td>
+          <td><details><summary>Record identifiers</summary><p>Loan ID: {item.id}</p><p>Request ID: {item.borrowRequestId}</p><p>Asset ID: {item.asset.id}</p><p>Checkout Custodian ID: {item.checkedOutBy.id}</p>{item.returnedBy && <p>Return Custodian ID: {item.returnedBy.id}</p>}{role === 'CUSTODIAN' && item.borrower && <p>Borrower ID: {item.borrower.id}</p>}</details></td>
         </tr>)}</tbody>
       </table></div>)}
   </section>;

@@ -191,9 +191,8 @@ describe('cancellation accessibility and recovery', () => {
     trigger.focus();
     await user.keyboard('{Enter}');
     const group = screen.getByRole('group', { name: 'Cancel request for F03-UNIT?' });
-    expect(within(group).getByRole('heading')).toHaveFocus();
+    expect(within(group).getByRole('heading')).toBeVisible();
     expect(group).toHaveTextContent('history');
-    await user.tab();
     expect(within(group).getByRole('button', { name: 'Keep request' })).toHaveFocus();
     await user.keyboard(' ');
     expect(screen.queryByRole('group', { name: 'Cancel request for F03-UNIT?' })).not.toBeInTheDocument();
@@ -211,7 +210,7 @@ describe('cancellation accessibility and recovery', () => {
     await user.click(confirm);
     const status = screen.getByRole('status', { name: 'Cancellation update' });
     expect(status).toHaveTextContent('Cancelling request for F03-UNIT');
-    expect(status).toHaveFocus();
+    expect(screen.getByRole('status', { name: 'Cancellation progress' })).toHaveFocus();
     expect(status).not.toHaveTextContent('has been cancelled');
     expect(screen.getByRole('button', { name: 'Cancelling…' })).toBeDisabled();
     await user.dblClick(screen.getByRole('button', { name: 'Cancelling…' }));

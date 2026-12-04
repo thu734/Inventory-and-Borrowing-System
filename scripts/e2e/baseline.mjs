@@ -165,9 +165,12 @@ export async function runBaseline(password, db, verifyOwners) {
         await expect(row.getByRole('button', { name: 'Request E2E-PENDING' })).toBeVisible();
         const asset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-PENDING' } });
         const detail = a.page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/assets/${asset.id}` && response.request().method() === 'GET');
-        await row.getByRole('button', { name: 'View Details' }).click();
+        await row.getByRole('link', { name: 'View Details' }).click();
         expect((await detail).status()).toBe(200);
         await expect(a.page.getByRole('region', { name: 'Equipment details' })).toContainText('E2E-PENDING');
+        await expect(a.page.getByRole('button', { name: 'Request E2E-PENDING' })).toBeVisible();
+        await a.page.getByRole('link', { name: 'Back to Equipment' }).click();
+        await expect(a.page.getByLabel('Search equipment')).toHaveValue('e2e-pending');
         await a.page.getByLabel('Category', { exact: true }).fill('Not E2E');
         await a.page.getByRole('button', { name: 'Search', exact: true }).click();
         await expect(a.page.getByText('No equipment matches your filters.')).toBeVisible();
@@ -598,8 +601,15 @@ export async function runBaseline(password, db, verifyOwners) {
             if (button === 'My Requests') {
               const pending = page.getByRole('region', { name: 'Your borrowing records' }).locator('li').filter({ hasText: 'E2E-PENDING' });
               const trigger = pending.getByRole('button', { name: 'Cancel request', exact: true });
+              const brandBounds = await page.getByRole('link', { name: 'BorrowBase Equipment' }).boundingBox();
               await trigger.click();
-              await expect(page.getByRole('heading', { name: 'Cancel request for E2E-PENDING?' })).toBeFocused();
+              await expect(page.getByRole('heading', { name: 'Cancel request for E2E-PENDING?' })).toBeVisible();
+              await expect(pending.getByRole('button', { name: 'Keep request' })).toBeFocused();
+              const beforeDialogClick = page.url();
+              if (!brandBounds) throw new Error('Brand position unavailable for modal isolation check');
+              await page.mouse.click(brandBounds.x + brandBounds.width / 2, brandBounds.y + brandBounds.height / 2);
+              expect(page.url()).toBe(beforeDialogClick);
+              await expect(page.getByRole('dialog', { name: 'Cancel request for E2E-PENDING?' })).toBeVisible();
               await check('borrower-confirmation');
               await pending.getByRole('button', { name: 'Keep request' }).click();
               await expect(trigger).toBeFocused();
