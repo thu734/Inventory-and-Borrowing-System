@@ -95,6 +95,7 @@
 .wp05-badge.active { background:#eef0ff; color:#3730a3; } .wp05-badge.overdue { background:#fff1f2; color:#b42318; }
 .wp05-recovery-links { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 .request-review-page { max-width:760px; min-width:0; } .request-review-page p { overflow-wrap:anywhere; }
+.request-asset-summary { min-width:0; overflow-wrap:anywhere; }
 @media(max-width:1000px) { .equipment-catalog .catalog-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .equipment-catalog .equipment-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:700px) { .equipment-detail-layout { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:560px) { .equipment-catalog .catalog-filters,.equipment-catalog .equipment-list { grid-template-columns:minmax(0,1fr); } .equipment-detail-panel { padding:16px; } .equipment-facts { grid-template-columns:minmax(0,1fr); gap:16px; } }

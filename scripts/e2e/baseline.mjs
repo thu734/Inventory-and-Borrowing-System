@@ -117,7 +117,10 @@ export async function runBaseline(password, db, verifyOwners) {
         expect(concealed.body.data).toBeUndefined();
         await selectTask(a.page, 'My Requests');
         await expect(a.page.getByRole('heading', { name: 'My Requests' })).toBeVisible();
-        await a.page.getByRole('button', { name: 'E2E-PENDING — E2E Fixture Model', exact: true }).click();
+        const ownRow = a.page.getByRole('table', { name: 'My Requests' }).getByRole('row').filter({ hasText: 'E2E-PENDING' });
+        await expect(ownRow).toHaveCount(1);
+        await expect(ownRow).toContainText('E2E Fixture Model');
+        await ownRow.getByRole('button', { name: /E2E-PENDING.*View details/ }).click();
         await expect(a.page.getByRole('heading', { name: 'Request detail' })).toBeVisible();
         expect(new URL(a.page.url()).hash).toBe(`#/my-requests/${own.id}`);
         await a.page.reload();
@@ -204,7 +207,7 @@ export async function runBaseline(password, db, verifyOwners) {
         let writes = 0;
         a.page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/borrow-requests') writes++; });
         await a.page.getByRole('button', { name: 'Request E2E-B04' }).click();
-        await expect(a.page.getByRole('heading', { name: 'Request selected Asset' })).toBeVisible();
+        await expect(a.page.getByRole('heading', { name: 'Request selected Asset', level: 1, exact: true })).toBeVisible();
         let releaseWrite, markStarted;
         const gate = new Promise(resolve => { releaseWrite = resolve; });
         const started = new Promise(resolve => { markStarted = resolve; });
@@ -606,6 +609,7 @@ export async function runBaseline(password, db, verifyOwners) {
           await expect(page.getByRole('button', { name: `Request ${longCode}` })).toBeVisible();
           await check('borrower-catalog');
           await page.getByRole('button', { name: `Request ${longCode}` }).click();
+          await expect(page.getByRole('heading', { name: longName, level: 3, exact: true })).toBeVisible();
           const submit = page.getByRole('button', { name: 'Submit request' });
           await submit.scrollIntoViewIfNeeded();
           const bounds = await submit.boundingBox();
