@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { mkdir } from 'node:fs/promises';
-import { assertReport, assertReportLayout, longModelName, longAssetCode, longReportCategory } from './reports.assertions.mjs';
+import { assertReport, assertReportLayout, withReportReadHeld, longModelName, longAssetCode, longReportCategory } from './reports.assertions.mjs';
 
 const origin = 'http://127.0.0.1:5173';
 // Shared navigation works at desktop and collapsed-menu widths.
@@ -735,12 +735,10 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         expect(forbiddenReads).toBe(0);
         await expect(borrower.page.getByRole('link', { name: 'Reports', exact: true })).toHaveCount(0);
         await login(c.page, 'custodian@example.test', 'Demo Custodian');
-        let initialRelease;
-        const initialRead = new Promise(resolve => { initialRelease = resolve; });
-        await c.page.route('**/api/v1/custodian/reports/inventory', async route => { await initialRead; await route.continue(); }, { times: 1 });
-        await selectTask(c.page, 'Reports');
-        try { await expect(c.page.getByText('Loading report…', { exact: true })).toBeVisible(); }
-        finally { initialRelease(); }
+        await withReportReadHeld(c.page, () => selectTask(c.page, 'Reports'), async () => {
+          await expect(c.page.getByText('Loading report…', { exact: true })).toBeVisible();
+          await expect(c.page.getByRole('button', { name: 'Refresh Reports', exact: true })).toBeDisabled();
+        });
         await assertReport(c.page, await reportOracle(db));
         await c.page.reload();
         await assertReport(c.page, await reportOracle(db));
@@ -801,14 +799,12 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         await expect(c.page.getByRole('alert', { name: 'Report could not be loaded' })).toBeVisible();
         await c.page.getByRole('button', { name: 'Retry report', exact: true }).click();
         await assertReport(c.page, await reportOracle(db));
-        let release;
-        const held = new Promise(resolve => { release = resolve; });
-        await c.page.route('**/api/v1/custodian/reports/inventory', async route => { await held; await route.continue(); }, { times: 1 });
-        await c.page.getByRole('button', { name: 'Refresh Reports', exact: true }).click();
-        try {
-          await expect(c.page.getByText('Updating report…', { exact: true })).toBeVisible();
-          await expect(c.page.getByRole('button', { name: 'Refresh Reports', exact: true })).toBeDisabled();
-        } finally { release(); }
+        await withReportReadHeld(c.page,
+          () => c.page.getByRole('button', { name: 'Refresh Reports', exact: true }).click(),
+          async () => {
+            await expect(c.page.getByText('Updating report…', { exact: true })).toBeVisible();
+            await expect(c.page.getByRole('button', { name: 'Refresh Reports', exact: true })).toBeDisabled();
+          });
         await assertReport(c.page, await reportOracle(db));
         // Only the verified disposable database is emptied, after B-01–B-11.
         // Preserve and restore every affected row even if the empty-state assertion fails.

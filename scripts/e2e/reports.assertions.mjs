@@ -5,6 +5,34 @@ export const longModelName = `LONG ${'M'.repeat(115)}`;
 export const longAssetCode = `LONG-${'X'.repeat(123)}`;
 export const longReportCategory = 'C'.repeat(80);
 
+// CI uses Vite development StrictMode, which can issue two mount-time GETs.
+// Hold every matching read until the transient-state assertions finish, then
+// let the original requests reach the real API.
+export async function withReportReadHeld(page, action, assertPending) {
+  const pattern = '**/api/v1/custodian/reports/inventory';
+  let release;
+  let intercepted = 0;
+  const pending = [];
+  const held = new Promise(resolve => { release = resolve; });
+  const handler = route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    intercepted++;
+    const resumed = held.then(() => route.continue());
+    pending.push(resumed);
+    return resumed;
+  };
+  await page.route(pattern, handler);
+  try {
+    await action();
+    await expect.poll(() => intercepted, { message: 'Report GET reached the response gate' }).toBeGreaterThan(0);
+    await assertPending();
+  } finally {
+    release();
+    await Promise.all(pending);
+    await page.unroute(pattern, handler);
+  }
+}
+
 export async function assertReport(page, expected) {
   const report = page.getByRole('region', { name: 'Inventory report', exact: true });
   await expect(report).toHaveAttribute('aria-busy', 'false');
