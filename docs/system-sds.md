@@ -333,3 +333,8 @@ F-01–F-04 are mounted in the integrated application. The [November 12 integrat
 The catalog still displays stale Available state immediately after checkout until Refresh Equipment. API/database availability and checkout exclusivity are correct. This is a known FR-02/FR-06 UI defect, not an approved relaxation of the availability requirement. Full keyboard/accessibility, all real-browser states, a barrier-controlled synchronized checkout race and a new full clean-checkout reproduction remain incomplete. Deployed security and later-sprint features are not verified by local evidence.
 
 The eight-hour session, cookie, hashing and Origin/CSRF mechanisms above describe actual S1 implementation and local SRS D-11. Their description does not resolve formal review caveats retained in the earlier contracts. Q-01 duplicate rejection is explicitly approved in F-03 and Q-02 is confirmed by Member 2 in `e78dc65`; unrelated security/API approval records still require team reconciliation. The historical pending Q-03/Q-04 policy-review status is superseded by PR #73; NFR-05 now specifies the local measurement baseline selected on 28 November 2026, not a historical approval. No additional verification or release acceptance is implied.
+
+
+### Sprint 3 WP-06 proposed working-tree mapping
+
+`CustodianWorkspace` retains read/write and recovery state while `CustodianPages` presents Requests and Loans. `InventoryAdministration` owns the Asset/Model page adapter. Proposed `App.tsx` and `routes.ts` changes register direct-entry routes and retain one mounted workspace; these shared changes require Member 6 review and are not a merged release.

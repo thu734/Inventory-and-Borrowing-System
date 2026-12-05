@@ -57,14 +57,14 @@ Use real links and one centralized hash parser/route table. This is URL-based ta
 | `#/my-requests`, `#/my-requests/:id` | Borrower / list, detail | `#requests`, `#requests/:id` always map to own-record routes, including when current role is Custodian (then Forbidden) |
 | `#/my-loans`, `#/my-loans/:id` | Borrower / active list, detail | `#loans`, `#loans/:id` always map to own-record routes; do not reinterpret as department access |
 | `#/requests`, `#/requests/:id` | Custodian / department list, request detail | New routes; existing queue/detail APIs |
-| `#/loans` | Custodian / active list and return | New; no Custodian Loan-detail endpoint invented |
+| `#/loans`, `#/loans/:id` | Custodian / active list, detail and return | Detail selects the exact Loan UUID from the existing active collection; no new endpoint |
 | `#/inventory/assets`, `#/inventory/models` | Custodian / separate lists (Issue #107) | Inventory link defaults to Assets |
 | `#/inventory/assets/new`, `#/inventory/assets/:id/edit` | Custodian / dedicated form pages (Issue #107) | Existing writes |
 | `#/inventory/models/new`, `#/inventory/models/:id/edit` | Custodian / dedicated form pages (Issue #107) | Existing Model collection and writes |
 | `#/history` | Both / role-specific completed list | `#history` |
 | `#/reports` | Custodian / summary | Unavailable until F-10 is implemented |
 
-Until Issue #107, the current inventory adapter serves both Assets and Models; dedicated Models list/form routing is deferred.
+Inventory now uses separate Assets and Models lists and dedicated create/edit routes. One mounted session-scoped workspace retains unsaved edit drafts by Asset or Model UUID across internal navigation.
 
 Normalize legacy links using replace-history rather than adding a duplicate Back entry. Preserve supported Asset query selection on direct load after authentication. Use an explicit list link for breadcrumbs/Back-to-list so a direct-entry page never sends users outside the application. Browser Back/Forward still operates normally.
 
@@ -106,21 +106,21 @@ Checkout confirmation identifies code/model and Borrower; explains fixed 168-hou
 
 ### S-07 Custodian Loans and return
 
-Reference: `desktop/08-active-loans.png`, `desktop/18-return-confirmation.png`, `mobile/08-active-loans.png`. GET `/custodian/loans`. Show equipment identity, Borrower, checkout/due/status and Record return. Keep Loan ID secondary for disambiguation. Confirmation names code/model/Borrower and checkout time, explains serviceability remains unchanged; POST `/custodian/loans/:loanId/return` with `{}`. Confirmed 200 removes active record and refreshes catalog, inventory and history on re-entry; offer History with the returned Loan context. No frontend current-overdue recalculation or return-date input. FR-07/08; AC-F05-01–11; AC-F06-08/09.
+Reference: `desktop/08-active-loans.png`, `desktop/18-return-confirmation.png`, `mobile/08-active-loans.png`. GET `/custodian/loans`; `#/loans/:id` selects a matching active Loan from that collection and shows Active Loan not found when absent. Show equipment identity, Borrower, checkout/due/status and Record return. Keep Loan ID secondary for disambiguation. Confirmation names code/model/Borrower and checkout time, explains serviceability remains unchanged; POST `/custodian/loans/:loanId/return` with `{}`. Confirmed 200 removes active record and refreshes catalog, inventory and history on re-entry; offer History with the returned Loan context. No frontend current-overdue recalculation or return-date input. FR-07/08; AC-F05-01–11; AC-F06-08/09.
 
 ### S-08 Inventory Assets list and create/edit pages
 
 Reference: `desktop/09-inventory-assets.png`, `10-create-asset.png`, `11-edit-asset.png`; `mobile/09-inventory.png`, `10-create-asset.png`. Assets/Equipment Models are route tabs, not mixed forms. Assets list uses GET `/assets`: code/model/category/serviceability/availability plus Edit and retained retirement capability via edit. Add opens its own form; GET `/equipment-models` must succeed before dependent selection/submit is enabled. Failed/empty Model data gives retry or Create Model link, not a misleading empty selector.
 
-Create requires Model UUID and immutable code (trimmed, 1–128 UTF-16 units), optional serviceability defaulting to SERVICEABLE; POST `/assets`. Edit GETs `/assets/:id` and the Model collection. Show current Model name/category as read-only context and a select defaulting to **Keep current Model**; send `equipmentModelId` only on explicit replacement. Do not guess a Model ID or disable reassignment based on a prototype-only history flag. Explain history restrictions; server 409 is authoritative. Never accept/send `assetCode` in PATCH `/assets/:id`. Serviceability uses exact three enums. Choosing RETIRED invokes the retained confirmation, rejects active-loan retirement, and keeps references. No delete or bulk action.
+Create requires Model UUID and immutable code (trimmed, 1–128 UTF-16 units), optional serviceability defaulting to SERVICEABLE; POST `/assets`. Edit selects the exact Asset UUID from a refreshed GET `/assets` collection and loads the Model collection; a missing UUID shows Record not found. Show current Model name/category as read-only context and a select defaulting to **Keep current Model**; send `equipmentModelId` only on explicit replacement. Do not guess a Model ID or disable reassignment based on a prototype-only history flag. Explain history restrictions; server 409 is authoritative. Never accept/send `assetCode` in PATCH `/assets/:id`. Serviceability uses exact three enums. Choosing RETIRED invokes the retained confirmation, rejects active-loan retirement, and keeps references. No delete or bulk action.
 
-On success return to Assets with the saved code visible/status; cancel returns without a write after draft handling. Validation/conflict preserves values. FR-09; AC-F07-01/03–14; BR-01/02/09.
+On success return to Assets with the saved code visible/status only if the submitting route is still current; completion after navigation retains success feedback and invalidates affected data without redirecting; cancel returns without a write after draft handling. Validation/conflict preserves values. FR-09; AC-F07-01/03–14; BR-01/02/09.
 
 ### S-09 Equipment Models list and create/edit pages
 
 Reference: `desktop/12-equipment-models.png`, `13-create-model.png`, `14-edit-model.png`; `mobile/11-models.png`, `12-create-model.png`. GET `/equipment-models` (Custodian only), primary name/category/description/Edit. Direct edit refresh obtains the exact UUID from this collection; no new GET Model-detail endpoint. Missing item gives Not found; failed collection gives recoverable load error, never false 404.
 
-Dedicated form: name 1–120, category 1–80 and description 1–1000 UTF-16 units after trimming. Description optional on creation: omit blank; server stores null. On edit send only changed fields; omitted values remain. **Existing description cannot be cleared**: blank/null is not accepted, despite the prototype permitting blank. Explain this beside textarea. Preserve unchanged legacy long values; do not truncate or resend them just to change another field. Empty PATCH gives No changes to save. POST/PATCH `/equipment-models[/id]`; 409 duplicate tuple handled without clearing fields. FR-09; AC-F07-01/02/04/06/09–14.
+Dedicated form: name 1–120, category 1–80 and description 1–1000 UTF-16 units after trimming. Description optional on creation: omit blank; server stores null. On edit send only changed fields; omitted values remain. **Existing description cannot be cleared**: blank/null is not accepted, despite the prototype permitting blank. Explain this beside textarea. Preserve unchanged legacy long values; do not truncate or resend them just to change another field. Empty PATCH gives No changes to save. POST/PATCH `/equipment-models[/id]`; 409 duplicate tuple handled without clearing fields. On confirmed save, return to Models only if the submitting route remains current; a completion after navigation still refreshes data and retains success feedback. FR-09; AC-F07-01/02/04/06/09–14.
 
 ### S-10 History (both roles)
 

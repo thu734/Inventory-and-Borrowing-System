@@ -1,10 +1,10 @@
-import { InventoryAdministration } from '../inventory/InventoryAdministration';
+import { InventoryAdministration, type InventoryPage } from '../inventory/InventoryAdministration';
 
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import './custodian.css';
-import { formatBangkok, LoanTiming } from '../loans/LoanTiming';
+import { RequestsPage, LoansPage, type CustodianPage } from './CustodianPages';
 import type { Task } from '../../app/routes';
 import { CompletedHistory } from '../loans/CompletedHistory';
 
@@ -19,7 +19,7 @@ interface CustodianAsset {
   available: boolean;
 }
 
-interface CustodianRequest {
+export interface CustodianRequest {
   id: string;
   borrower: {
     id: string;
@@ -31,7 +31,7 @@ interface CustodianRequest {
   asset: CustodianAsset;
 }
 
-interface CustodianLoan {
+export interface CustodianLoan {
   id: string;
   borrowRequestId: string;
   borrower: {
@@ -51,11 +51,7 @@ interface CheckoutResult {
   loan: CustodianLoan;
 }
 
-type Filter = 'PENDING' | 'ALL';
-
-function displayDate(value: string): string {
-  return new Date(value).toLocaleString();
-}
+export type Filter = 'PENDING' | 'ALL';
 
 function messageFromError(error: unknown): string {
   return error instanceof Error
@@ -63,14 +59,13 @@ function messageFromError(error: unknown): string {
     : 'Unable to complete this operation.';
 }
 
-export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged, task, active = true, detailId }: { task?: Task; active?: boolean; detailId?: string; onCheckout?: () => void; onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
+export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged, task, active = true, detailId, onNavigate, inventoryPage, onInventoryNavigate }: { inventoryPage?: InventoryPage; onInventoryNavigate?: (page: InventoryPage) => void; onNavigate?: (page: CustodianPage) => void; task?: Task; active?: boolean; detailId?: string; onCheckout?: () => void; onReturned?: () => void; onInventoryChanged?: () => void } = {}) {
   const { session, retry } = useAuth();
 
   const [inventoryActive, setInventoryActive] = useState(false);
   const [inventoryVisited, setInventoryVisited] = useState(false);
   const [historyVisited, setHistoryVisited] = useState(false);
   const integrated = task !== undefined || !active;
-  useEffect(() => { setConfirmId(null); if (!returnInFlight.current) setConfirmReturnId(null); }, [active, task]);
   useEffect(() => { if (task === 'inventory') setInventoryVisited(true); if (task === 'history') setHistoryVisited(true); }, [task]);
   const [historyActive, setHistoryActive] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -91,6 +86,8 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
 
   const checkoutInFlight = useRef(false);
   const returnInFlight = useRef(false);
+  const readGeneration = useRef(0);
+  const reconcileNextRead = useRef(false);
   const [confirmReturnId, setConfirmReturnId] = useState<string | null>(null);
   const [returnId, setReturnId] = useState<string | null>(null);
   const [uncertainReturnId, setUncertainReturnId] = useState<string | null>(null);
@@ -101,13 +98,20 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
   const loansHeading = useRef<HTMLHeadingElement>(null);
   const restoreReturnFocus = useRef<string | null>(null);
 
-  useEffect(() => { if (active && confirmReturnId) confirmReturnButton.current?.focus(); }, [confirmReturnId]);
+  useEffect(() => {
+    if (integrated && (!active || task !== 'requests')) setConfirmId(null);
+    if (integrated && (!active || task !== 'loans') && !returnInFlight.current) setConfirmReturnId(null);
+  }, [active, integrated, task]);
+
   useEffect(() => { if (active && returnError) returnAlert.current?.focus(); }, [returnError]);
   useEffect(() => { if (active && (!integrated || task === 'loans') && returnSuccess) loansHeading.current?.focus(); }, [returnSuccess]);
 
   useEffect(() => {
     if (integrated && (!active || !['requests', 'loans'].includes(task ?? ''))) return;
     let current = true;
+    const generation = ++readGeneration.current;
+    const reconcile = reconcileNextRead.current;
+    reconcileNextRead.current = false;
 
     setLoading(true);
     setLoadError('');
@@ -128,13 +132,13 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
 
     Promise.all([requestLoad, loanLoad])
       .then(([requestData, loanData]) => {
-        if (!current) return;
+        if (!current || generation !== readGeneration.current) return;
 
-        if (requestData) setRequests(requestData.items);
-        if (loanData) setLoans(loanData.items);
+        if (requestData) { setRequests(requestData.items); if (reconcile) setUncertainId(null); }
+        if (loanData) { setLoans(loanData.items); if (reconcile) setUncertainReturnId(null); }
       })
       .catch(error => {
-        if (!current) return;
+        if (!current || generation !== readGeneration.current) return;
 
         if (error instanceof ApiError && error.status === 401) {
           retry();
@@ -143,7 +147,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
         setLoadError(messageFromError(error));
       })
       .finally(() => {
-        if (current) setLoading(false);
+        if (current && generation === readGeneration.current) setLoading(false);
       });
 
     return () => {
@@ -154,12 +158,12 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
   function refresh() {
     if (checkoutInFlight.current || returnInFlight.current) return;
 
+    reconcileNextRead.current = true;
+
     setConfirmId(null);
-    setUncertainId(null);
-    setActionError('');
+    if (!uncertainId) setActionError('');
     setConfirmReturnId(null);
-    setUncertainReturnId(null);
-    setReturnError('');
+    if (!uncertainReturnId) setReturnError('');
     setRefreshVersion(version => version + 1);
   }
 
@@ -172,6 +176,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
     }
 
     checkoutInFlight.current = true;
+    readGeneration.current++;
 
     setCheckoutId(requestId);
     setConfirmId(null);
@@ -219,6 +224,7 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
   async function returnLoan(loanId: string) {
     if (checkoutInFlight.current || returnInFlight.current || uncertainReturnId === loanId) return;
     returnInFlight.current = true;
+    readGeneration.current++;
     setReturnId(loanId);
     setReturnError('');
     setReturnSuccess(null);
@@ -337,279 +343,9 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
 
       </>}
 
-      <section
-        className="custodian-section"
-        hidden={integrated && task !== 'requests'}
-        aria-labelledby="queue-heading"
-      >
-        <div className="custodian-section-header">
-          <div>
-            <h3 id="queue-heading">Borrowing Requests</h3>
-            <p>
-              Review requests and select eligible equipment
-              for checkout.
-            </p>
-          </div>
-
-          <div
-            className="custodian-filters"
-            role="group"
-            aria-label="Request status filter"
-          >
-            <button
-              type="button"
-              className={filter === 'PENDING' ? 'selected' : ''}
-              aria-pressed={filter === 'PENDING'}
-              onClick={() => setFilter('PENDING')}
-              disabled={busy}
-            >
-              Pending
-            </button>
-
-            <button
-              type="button"
-              className={filter === 'ALL' ? 'selected' : ''}
-              aria-pressed={filter === 'ALL'}
-              onClick={() => setFilter('ALL')}
-              disabled={busy}
-            >
-              All requests
-            </button>
-          </div>
-        </div>
-
-        {!loading && !loadError && requests.length === 0 && (
-          <div className="custodian-empty">
-            <p>
-              {filter === 'PENDING'
-                ? 'No pending requests.'
-                : 'No borrowing requests found.'}
-            </p>
-          </div>
-        )}
-
-        {!loading && !loadError && requests.length > 0 && (
-          <div className="custodian-grid">
-            {requests.filter(item => !detailId || item.id === detailId).map(item => {
-              const eligible =
-                item.status === 'PENDING' &&
-                item.asset.available;
-
-              const confirming = confirmId === item.id;
-              const checkingOut = checkoutId === item.id;
-              const uncertain = uncertainId === item.id;
-
-              return (
-                <article
-                  className="custodian-card"
-                  key={item.id}
-                >
-                  <div className="custodian-card-header">
-                    <div>
-                      <h4>{item.asset.assetCode}</h4>
-                      <p>{item.asset.modelName}</p>
-                    </div>
-
-                    <span
-                      className={
-                        `custodian-status ${item.status.toLowerCase()}`
-                      }
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-
-                  <dl className="custodian-details">
-                    <div>
-                      <dt>Borrower</dt>
-                      <dd>{item.borrower.displayName}</dd>
-                    </div>
-
-                    <div>
-                      <dt>Category</dt>
-                      <dd>{item.asset.category}</dd>
-                    </div>
-
-                    <div>
-                      <dt>Requested</dt>
-                      <dd>
-                        <time dateTime={item.createdAt}>
-                          {displayDate(item.createdAt)}
-                        </time>
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>Serviceability</dt>
-                      <dd>{item.asset.serviceability}</dd>
-                    </div>
-
-                    <div>
-                      <dt>Availability</dt>
-                      <dd>
-                        {item.asset.available
-                          ? 'Available'
-                          : 'Unavailable'}
-                      </dd>
-                    </div>
-
-                    {item.fulfilledAt && (
-                      <div>
-                        <dt>Fulfilled</dt>
-                        <dd>
-                          <time dateTime={item.fulfilledAt}>
-                            {displayDate(item.fulfilledAt)}
-                          </time>
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-
-                  <p className="custodian-record-id">
-                    Request ID: {item.id}
-                  </p>
-
-                  {item.status === 'PENDING' && (
-                    <div className="custodian-actions">
-                      {confirming ? (
-                        <>
-                          <p className="custodian-confirm-text">
-                            Confirm checkout of {item.asset.assetCode}
-                            {' '}to {item.borrower.displayName}?
-                          </p>
-
-                          <button
-                            type="button"
-                            className="custodian-primary"
-                            onClick={() => void checkout(item.id)}
-                            disabled={busy || uncertain}
-                          >
-                            Confirm checkout
-                          </button>
-
-                          <button
-                            type="button"
-                            className="custodian-button"
-                            onClick={() => setConfirmId(null)}
-                            disabled={busy}
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="custodian-primary"
-                          onClick={() => {
-                            setActionError('');
-                            setConfirmId(item.id);
-                          }}
-                          disabled={
-                            busy ||
-                            loading ||
-                            !eligible ||
-                            uncertain
-                          }
-                        >
-                          {checkingOut
-                            ? 'Checking out...'
-                            : eligible
-                              ? 'Checkout'
-                              : 'Checkout unavailable'}
-                        </button>
-                      )}
-
-                      {!eligible && (
-                        <p className="custodian-muted">
-                          This request cannot be checked out
-                          until the equipment is available.
-                        </p>
-                      )}
-
-                      {uncertain && (
-                        <p className="custodian-muted">
-                          Review the latest request and Loan
-                          state before another attempt.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section
-        className="custodian-section"
-        hidden={integrated && task !== 'loans'}
-        aria-labelledby="loans-heading"
-      >
-        <div className="custodian-section-header">
-          <div>
-            <h3 id="loans-heading" ref={loansHeading} tabIndex={-1}>Active Loans</h3>
-            <p>
-              Equipment currently checked out to Borrowers.
-            </p>
-          </div>
-        </div>
-
-        {!loading && !loadError && loans.length === 0 && (
-          <div className="custodian-empty">
-            <p>No active Loans.</p>
-          </div>
-        )}
-
-        {!loading && !loadError && loans.length > 0 && (
-          <ul className="custodian-loan-list">
-            {loans.map(loan => (
-              <li key={loan.id} className="custodian-loan">
-                <div>
-                  <strong>{loan.asset.assetCode}</strong>
-                  <p>{loan.asset.modelName}</p>
-                  <p>
-                    Borrower: {loan.borrower.displayName}
-                  </p>
-                  <LoanTiming checkedOutAt={loan.checkedOutAt} dueAt={loan.dueAt} overdue={loan.overdue} />
-                  <p className="custodian-record-id">
-                    Loan ID: {loan.id}
-                  </p>
-                </div>
-
-                <div className="custodian-actions" aria-busy={returnId === loan.id}>
-                  {confirmReturnId === loan.id ? (
-                    <>
-                      <p>Confirm return of {loan.asset.assetCode} ({loan.asset.modelName}) from {loan.borrower.displayName}, checked out {formatBangkok(loan.checkedOutAt)} Bangkok time?</p>
-                      <button type="button" className="custodian-primary" ref={confirmReturnButton}
-                        disabled={busy} onClick={() => void returnLoan(loan.id)}>
-                        {returnId === loan.id ? 'Returning...' : 'Confirm return'}
-                      </button>
-                      <button type="button" className="custodian-button" disabled={busy} onClick={() => {
-                        restoreReturnFocus.current = loan.id;
-                        setConfirmReturnId(null);
-                      }}>Cancel</button>
-                    </>
-                  ) : (
-                    <button type="button" className="custodian-primary"
-                      ref={node => {
-                        if (node && restoreReturnFocus.current === loan.id) {
-                          node.focus(); restoreReturnFocus.current = null;
-                        }
-                      }}
-                      disabled={busy || loading || uncertainReturnId === loan.id}
-                      onClick={() => { setConfirmId(null); setActionError(''); setReturnError(''); setConfirmReturnId(loan.id); }}>
-                      Return
-                    </button>
-                  )}
-                  {uncertainReturnId === loan.id && <p>Refresh records to confirm the Loan state before another return attempt.</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <div hidden={integrated && task !== 'inventory'}><InventoryAdministration visible={!integrated || task === 'inventory'} active={inventoryActive || inventoryVisited || task === 'inventory'} onChanged={() => { onInventoryChanged?.(); setRefreshVersion(value => value + 1); setHistoryVersion(value => value + 1); }} /></div>
+      <RequestsPage {...{ integrated, task, filter, setFilter, busy, loading, loadError, requests, detailId: task === 'requests' ? detailId : undefined, confirmId, checkoutId, uncertainId, setConfirmId, setActionError, checkout, onNavigate }} />
+      <LoansPage {...{ integrated, task, detailId: task === 'loans' ? detailId : undefined, loading, loadError, loans, loansHeading, confirmReturnId, returnId, confirmReturnButton, busy, returnLoan, restoreReturnFocus, setConfirmReturnId, uncertainReturnId, setConfirmId, setActionError, setReturnError, onNavigate }} />
+      <div hidden={integrated && task !== 'inventory'}><InventoryAdministration page={inventoryPage} onNavigate={onInventoryNavigate} visible={!integrated || task === 'inventory'} active={inventoryActive || inventoryVisited || task === 'inventory'} onChanged={() => { onInventoryChanged?.(); setRefreshVersion(value => value + 1); setHistoryVersion(value => value + 1); }} /></div>
     </section>
   );
 }

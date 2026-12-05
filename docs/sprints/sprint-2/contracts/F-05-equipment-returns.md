@@ -81,3 +81,8 @@ Client borrower, Asset, receiver and timestamp fields are not accepted. The Cust
 ## Definition of Done
 
 Versioned contract/STS reviewed; implementation and API/UI/database integration complete; authorization, rollback, timestamp, state, concurrency and PostgreSQL tests pass; Sprint 1 regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded. Current status is documentation-ready only; no implementation or execution evidence is claimed.
+
+
+### Sprint 3 WP-06 working-tree UI / STS
+
+The proposed Custodian Loans list/detail retains the existing return API and workspace operation owner. `f05.ui.test.tsx` and `wp06.recovery.test.tsx` cover return confirmation, uncertainty and navigation; guarded B-07 exercises the real transaction. Shared-shell owner review and final integrated acceptance remain pending.
