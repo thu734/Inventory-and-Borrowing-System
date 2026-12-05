@@ -1,5 +1,11 @@
 # WP-07 — integrated regression and final acceptance
 
+## Synchronization status — Issue #109
+
+WP-07 correction commit `381459f17ef29191ba3b84042bafb82be73ae073` was merged locally with `origin/sprint3-staging` at `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`. Staging includes PR #116 (Issue #108), its reporting UI and correction `e10ea02d9d200e7fc2459459b388de57058cdb7d`. PR #116's six checks succeeded on that head: [CI run 47497355969](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/47497355969). These are PR #116 results, not combined-branch results.
+
+The corrected WP-07 local test and performance results below were obtained **before** synchronization and apply to `381459f`'s test content, not the merged source. The four p95 values remain 16.3657/9.6114/13.0768/21.8368 ms with zero unexpected errors. Earlier invalid-fixture/weak-validator measurements remain preliminary historical evidence. Combined-branch CI, including B-12 and active mutation-driven report invalidation, is **PENDING**; no combined B-12 pass is claimed. Human accessibility/visual review, independent UAT, final release/deployment and deployed persistence remain pending.
+
 ## Issue #109 mandatory corrections — 5 December
 
 The earlier four-endpoint results in this document are preliminary: the original response validator did not establish exact records and the fixture did not consistently meet the 168-hour period. Their measurements remain historical, not NFR-05 passes. The WP-03 report-only 20.3616 ms remains separate historical evidence. The old table's `TEST-F05-09` restart label is incorrect: the approved restart mapping is **AC-F05-09 / TEST-F05-11**; TEST-F05-09 is the separate rollback test.
@@ -12,9 +18,9 @@ Tested source: `4be3433895ff06bc6bea532ec726641d1f5c5055` plus uncommitted corre
 - Corrected p95 ms: catalog **16.3657**, Borrower Loans **9.6114**, Custodian Loans **13.0768**, report **21.8368**. Each endpoint used 10 warm-ups, 100 measured responses, exact expected data and zero unexpected errors. Individual timings are in ignored `.playwright-private/nfr05-http-performance.json`. This is local WP-07 evidence, not final integrated acceptance.
 - Focused guarded runs: `BORROWBASE_TEST_SUITE=nfr05` 2/2 and `f09` 1/1. Full `npm run test:postgres` 191/191; backend unit/API/runtime 106/106; frontend 226/226; typecheck/build passed. No-artifact browser B-01–B-11 passed. Targeted containers `725aabd4d17c`, `2204359a04bd`, full-run containers `a542bf8a391d`, `583811b61e52`, and browser container `90a0b1448353` were removed; browser API/Vite children exited. Windows, Node 24.14.0, pinned PostgreSQL 16.
 
-Issue #108 is the separate Reporting UI dependency. B-12, report invalidation and final integrated acceptance remain incomplete pending its reviewed integration and final-candidate verification.
+At the time of this pre-synchronization run, Issue #108 was a separate Reporting UI dependency. PR #116 is now integrated into staging; combined B-12, report invalidation and final acceptance remain pending verification.
 
-## Candidate and environment
+## Historical pre-synchronization candidate and environment
 
 - Worktree/branch: `borrowbase-sprint3-wp07` / `test/s3-wp07-integrated-acceptance`.
 - Base candidate: `0a001c9f5ade911ace35a277eccaf4e6c52a9360` (`origin/sprint3-staging`, WP-06 merge).
@@ -24,7 +30,7 @@ Issue #108 is the separate Reporting UI dependency. B-12, report invalidation an
 
 ## Requirement-to-test reconciliation
 
-| Requirement / test | Final-candidate status | Evidence |
+| Requirement / test | Pre-synchronization status | Evidence |
 |---|---|---|
 | TEST-REG-01; TEST-F04-06; NFR-04 controlled two-checkout contention | PASS | `backend/tests/f04.postgres.test.ts` creates two independent Prisma/app clients and a third lock-holder transaction. It observes two distinct PostgreSQL `pg_stat_activity` Asset lock waiters before release, then proves 201/409, one Loan, exactly one FULFILLED request and an untouched PENDING loser. |
 | TEST-F09-06; TEST-F05-11 actual restart persistence | PASS | `backend/tests/f09.restart.postgres.test.ts` creates request/checkout/return through an actual API child process, verifies its owned PID is gone, starts a different PID against the same database and reads the returned record under Borrower and Custodian sessions. It also retains a historical `returnedBy: null` record. |
@@ -54,7 +60,7 @@ The final guarded PostgreSQL runner completed **189/189** assertions: auth 5, F-
 
 `npm.cmd ci`, `npm.cmd run db:generate`, `npm.cmd run typecheck`, and `npm.cmd run test:postgres` were executed in this isolated worktree. Focused runs used `BORROWBASE_TEST_SUITE=f09` and `BORROWBASE_TEST_SUITE=nfr05`; this selector cannot accept a connection, container, port or database override. The runner verifies local Docker, exact image, generated nonce label, container ID, loopback bindings and database identity before writing, and removes only verified owned containers. The restart/performance tests stop only their spawned API children and prove PID termination before reuse.
 
-## Remaining release blockers
+## Historical pre-synchronization release blockers
 
 Continuation, 5 December: freshly fetched `origin/sprint3-staging` remains `0a001c9f5ade911ace35a277eccaf4e6c52a9360`. WP-05/06 are merged, but `frontend/src/app/App.tsx` still renders Reports unavailable, so B-12 and report invalidation are INCOMPLETE. `node scripts/e2e/startup-probe.mjs --baseline-no-artifacts` passed automated B-01–B-11 and its L-01 subset; the runner confirmed its API and Vite processes exited and removed owned container `c843c93b56a4`. This does not establish L-02–L-05 or human accessibility acceptance. An earlier invocation of the default baseline inadvertently enabled private screenshots/traces; no such artifacts were used as acceptance evidence.
 
@@ -68,9 +74,9 @@ Independent checkout `borrowbase-wp07-independent` was cloned at base `0a001c9f5
 
 Isolated Compose project `wp07verify20261205` used the repository Dockerfile and pinned PostgreSQL image with a separate verification Compose configuration, project-scoped volume/network and ephemeral loopback port. Build, migrations, seed, `/api/health`, `/api/ready`, and `/` passed. Restart readiness passed on retry after an immediate connection failure; full data persistence across database recreation was not verified. `down --volumes --remove-orphans` removed its containers, network and volume. Existing Compose hard-coded team resources were not used. Runtime npm audit reported 5 findings (4 high, 1 critical): cross-spawn and Prisma CLI dependencies. The runtime Docker stage explicitly removes Prisma CLI/config, deepmerge-ts and effect; exposure of the remaining cross-spawn path requires further review. No dependency upgrades were performed.
 
-L-02: automated catalog detail/filter coverage PASS in B-03/B-11 and component tests; visual comparison pending. L-03: reference loading/forms covered by B-08 and component tests; visual and all error-state review pending. L-04: history identifiers/attribution covered in B-09/B-11 and component tests; manual screen-reader review pending. L-05: INCOMPLETE, visual token comparison and reporting page unavailable. B-12 and report invalidation remain INCOMPLETE because the reporting UI is absent. The [manual checklist](wp07-manual-checklist.md) is pending human execution.
+At this pre-synchronization checkpoint, L-02 detail/filter, L-03 reference/form and L-04 history had partial automated coverage; L-05 and human review were incomplete, and the Reporting UI was not yet integrated. PR #116 now supplies the UI, but combined B-12/report invalidation and the [manual checklist](wp07-manual-checklist.md) remain pending.
 
-## Final pre-review verification, 5 December
+## Historical final pre-review verification, 5 December
 
 Fetched staging remains `0a001c9f5ade911ace35a277eccaf4e6c52a9360`; source code and tests remain the previously independently verified candidate. The no-artifact browser runner passed B-01–B-11, removed owned container `e8c15c564795`, and confirmed API and Vite exit. B-12 and reporting invalidation remain INCOMPLETE. L-01 has baseline coverage; L-02–04 have partial automated coverage, L-05 and human review are INCOMPLETE. The final guarded PostgreSQL suite passed 190 tests and removed owned containers `2437bba16d20` and `aebccb78184b`; frontend 226, backend unit 27 and auth API 21 passed, with typecheck and build. This auth API command does not establish a full standalone backend API-suite total. Final NFR-05 p95 ms: catalog 15.0665, borrower loans 9.4863, custodian loans 11.8521, report 19.7873; each has 100 measurements and zero reported errors. Full samples are in ignored `.playwright-private/nfr05-http-performance.json`; prior summaries above remain historical.
 
@@ -80,7 +86,7 @@ The isolated Compose project `wp07persist1205` seeded synthetic identities and A
 
 `npm audit` reports six affected package entries: `cross-spawn` 7.0.6 (critical GHSA-ghv9-86vm-4v8m, high GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f), `ws` 8.22.1 (high GHSA-37g9-w4hg-h9qr), `deepmerge-ts` 7.1.5 (high GHSA-ggr8-5vv4-36mx), `effect` 3.21.0 (high GHSA-7589-6fvf-x4pw), and the affected transitive dependants `@prisma/config` 6.19.3 and `prisma` 6.19.3. Paths: backend argon2 → cross-env → cross-spawn; frontend development jsdom → ws; Prisma CLI → @prisma/config → deepmerge-ts/effect. Audit reports a non-major fix available for cross-spawn and ws, and a major Prisma remediation for the latter chain; no remediation was applied.
 
-Inspection of the built Linux runtime image found cross-spawn 7.0.6 present; ws, Prisma CLI/config, deepmerge-ts and effect were absent. The cross-spawn advisories are Windows command-spawning vulnerabilities; the runtime image is Linux and application-source inspection found no direct child-process spawning. This reduces the indicated runtime exposure but does not prove every transitive execution path safe. Build/development Windows environments retain the affected dependency; dependency owner review and compatible remediation remain open before release. The reporting UI, complete L-02–L-05/manual NFR-06 checks, full D.4.5 reconciliation and deployed security remain incomplete; a review PR does not constitute acceptance or merge approval.
+Inspection of the built Linux runtime image found cross-spawn 7.0.6 present; ws, Prisma CLI/config, deepmerge-ts and effect were absent. The cross-spawn advisories are Windows command-spawning vulnerabilities; the runtime image is Linux and application-source inspection found no direct child-process spawning. This reduces the indicated runtime exposure but does not prove every transitive execution path safe. Build/development Windows environments retain the affected dependency; dependency owner review and compatible remediation remain open before release. At that earlier checkpoint the reporting UI was also incomplete; PR #116 has since integrated it. Complete L-02–L-05/manual NFR-06 checks, full D.4.5 reconciliation and deployed security remain incomplete; a review PR does not constitute acceptance or merge approval.
 
 - Execute the integrated browser plan, distinguish automated results from the required manual 360/768/1280 keyboard/focus/menu/dialog/visual review, and record no fabricated manual outcome.
 - Perform the separate clean-checkout and compose reproduction against the final merged source SHA.
