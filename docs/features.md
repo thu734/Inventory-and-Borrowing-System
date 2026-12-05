@@ -1,6 +1,6 @@
 # BorrowBase — Feature Inventory
 
-Current synchronization note: Issue #108 Reporting UI was merged by PR #116 at staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`; WP-07 / Issue #109 merged at `8dbc22262bfb3ee3deaf65117f23259384faf16e`. WP-08 PR #117 at `b706f43` has six successful checks; independent human and deployed acceptance remain pending. The [per-AC inventory](sprints/sprint-3/evidence/wp08-per-ac-inventory.md) distinguishes named automated evidence from final acceptance.
+Current synchronization note: Issue #108 Reporting UI was merged by PR #116 at staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`; WP-07 / Issue #109 merged at `8dbc22262bfb3ee3deaf65117f23259384faf16e`. WP-08 PR #117 documentation head `de2db9f` has six successful checks in CI #72 (synthetic merge `4b7671b`); the prepared UAT application remains at `b706f43`; independent human and deployed acceptance remain pending. The [per-AC inventory](sprints/sprint-3/evidence/wp08-per-ac-inventory.md) distinguishes named automated evidence from final acceptance.
 
 This inventory covers the whole product in the [local revised SRS](srs.md) and preserves the allocation in the [Three-Sprint Plan](sprints/plan.md). It is a requirements-baseline review draft, not approval of every local SRS decision or acceptance of the release. “Both” means Borrower and Custodian. SYS-01/SYS-02 are supporting engineering responsibilities; later-sprint ownership remains proposed.
 

@@ -1,6 +1,6 @@
 # BorrowBase System-Level Software Design Specification
 
-Current synchronization note: the F-10 Reporting UI and real-mutation invalidation/stale-response coverage from PR #116 / Issue #108 are integrated in staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`; WP-07 merged at `8dbc22262bfb3ee3deaf65117f23259384faf16e`. WP-08 PR #117 at `b706f43` has six successful checks. See [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md) for tested-source boundaries. Manual accessibility and final acceptance remain pending; approved design requirements are unchanged.
+Current synchronization note: the F-10 Reporting UI and real-mutation invalidation/stale-response coverage from PR #116 / Issue #108 are integrated in staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`; WP-07 merged at `8dbc22262bfb3ee3deaf65117f23259384faf16e`. WP-08 PR #117 documentation head `de2db9f` has six successful checks in CI #72 (synthetic merge `4b7671b`); the prepared UAT application remains at `b706f43`. See [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md) for tested-source boundaries. Manual accessibility and final acceptance remain pending; approved design requirements are unchanged.
 
 > **Q-02 Final Decision — 12 November 2026**
 >

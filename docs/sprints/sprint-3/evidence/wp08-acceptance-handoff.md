@@ -1,8 +1,8 @@
 # WP-08 acceptance handoff — integrated candidate, final acceptance pending
 
-## Integrated update — 5 December 2026
+## Integrated update — 6 December 2026
 
-PR #115 is merged at staging `8dbc22262bfb3ee3deaf65117f23259384faf16e`; its source `95466cd1b0aea99d013d434040ba626d1fea9c39` is an ancestor. PR #116 / Issue #108 is integrated. WP-08 PR #117 is open with published head `b706f4322f2445a059ff662c4efe1ce6d80c3ae4`, including normal staging merge `ab432225f0b182b5d71476df0302969e12ec6e87` and targeted acceptance tests. The GitHub PR check rollup on 5 December shows all six required checks successful: Typecheck and build; Unit, API and UI tests; PostgreSQL integration tests; Docker build; Playwright Chromium baseline; and CI evidence summary. These checks support scoped automation, not independent or deployed acceptance.
+PR #115 is merged at staging `8dbc22262bfb3ee3deaf65117f23259384faf16e`; its source `95466cd1b0aea99d013d434040ba626d1fea9c39` is an ancestor. PR #116 / Issue #108 is integrated. WP-08 PR #117 is open with published documentation head `de2db9f45e917b2db316ff9bc9fe33c380a79938` (remote verified 6 December 2026), including normal staging merge `ab432225f0b182b5d71476df0302969e12ec6e87` and targeted acceptance tests. [CI run #72](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/47532772215) passed all six checks for head `de2db9f` on synthetic merge `4b7671b92d3e558c6cf3803f139ba00a63bee214` (107 backend and 248 frontend tests, F-04 PostgreSQL 25/25, B-01–B-12): Typecheck and build; Unit, API and UI tests; PostgreSQL integration tests; Docker build; Playwright Chromium baseline; and CI evidence summary. These checks support scoped automation, not independent or deployed acceptance.
 
 [CI run #70](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/47502346158) tested synthetic merge `e0755ef` of `95466cd` into `e5b77ea`. On Ubuntu 26.04, all six jobs succeeded: typecheck/build; 106 backend and 247 frontend unit/API/UI tests; guarded PostgreSQL integration; Docker build; Chromium B-01–B-12; and evidence summary. This is source-equivalent for application and test files, not a CI run on the local WP-08 merge. The PostgreSQL job includes controlled checkout lock-wait contention, API process restart and returned history, five-migration populated upgrade and corrected four-endpoint HTTP verification. Its `NFR05_HTTP` records 100 samples and zero unexpected errors per endpoint; p95 milliseconds were catalog 9.009855, Borrower Loans 5.102033, Custodian Loans 8.483778 and inventory report 9.938872. Historical measurements below retain their original scope. Human and deployed acceptance remain incomplete.
 
@@ -51,7 +51,7 @@ Tester: PENDING; tested commit: PENDING; deployed revision/digest: PENDING; date
 | BB-UAT-02 F-02 AC-F02-01/02 | Compare serviceable available, maintenance and active-loaned Assets; unavailable equipment cannot be requested. | PENDING |
 | BB-UAT-03 F-03 AC-F03-01/03/06 | Create request; reload and verify same pending ID and no reservation/Loan. | PENDING |
 | BB-UAT-04 F-03 AC-F03-07 | Repeat same pending request; rejection and unchanged records. | PENDING |
-| BB-UAT-05 F-03 AC-F03-03/04 | B opens A's request detail; 404 and no disclosure; own record remains accessible. | PENDING |
+| BB-UAT-05 F-03 AC-F03-03/04/10–15 | Ownership and signed-out deep-link denial, then cancellation of S, persisted CANCELLED and invalid-transition denial. | PENDING |
 | BB-UAT-06 F-04 AC-F04-02 | As Borrower attempt protected checkout using approved authenticated API procedure; 403 and no writes. | PENDING |
 | BB-UAT-07 F-04 AC-F04-01/03 | Custodian confirms checkout; one Loan and fulfilled request persist across views. | PENDING |
 | BB-UAT-08 F-04 AC-F04-07 | Two Borrowers request one Asset; checkout one, other remains pending and unavailable checkout rejected. | PENDING |
@@ -60,74 +60,116 @@ Tester: PENDING; tested commit: PENDING; deployed revision/digest: PENDING; date
 | BB-UAT-11 F-09 AC-F09-03/05/06 | Compare both authorized histories, ownership and historical null attribution; verify persistence after authorized restart. | PENDING |
 | BB-UAT-12 F-10 AC-F10-01–06 | Reconcile report counts, role denial and invalidation after confirmed writes. | PENDING — human execution |
 
-The 100-row [per-AC inventory](wp08-per-ac-inventory.md) distinguishes named automated evidence from final acceptance; some exact mappings remain incomplete. V-01–V-32 retain historical and integrated updates in `docs/traceability.md`; original D.4.5 reconciliation remains blocked by the missing submitted PDF. Use the integrated [WP-07 route checklist](wp07-manual-checklist.md) at 360/768/1280 for human review. It is not a human result.
+The 100-row [per-AC inventory](wp08-per-ac-inventory.md) distinguishes named automated evidence from final acceptance; scoped mappings do not establish every clause. V-01–V-32 retain historical and integrated updates in `docs/traceability.md`; original D.4.5 reconciliation remains blocked by the missing submitted PDF. Use the integrated [WP-07 route checklist](wp07-manual-checklist.md) at 360/768/1280 for human review. It is not a human result.
+
+### Lab 6 reuse and final-version retesting
+
+Final Delivery sections 3.4 and 4.2 require relevant independent Lab 6 cases to be reused after changes, with final-version results. The source expectations are [Lab 6 A.6](../../../labs/lab-06/uat-handoff.md#a6-detailed-eight-uat-cases); the [independent partner record](https://github.com/LaeLaeKaungNyunt/cpe334-campusbite/blob/ad1b922b49464187cc235e68f5baade37a354b3c/docs/labs/lab-06/uat-results-duol-testing-mt.md) includes four additional BB-EX checks. Historical acceptance applies to its original baseline, not Sprint 3. Reuse case identities below with current fixture IDs and routes; never use the old cloud mutation snippets or fixture UUIDs on this environment.
+
+| Existing source | Adaptation within the existing 12 cases / affected final retest |
+|---|---|
+| Lab 6 BB-UAT-01–08 | WP-08 BB-UAT-01–08 retain authentication, availability, saved request, duplicate, ownership, role denial, checkout and competing-request journeys. Retest all on the final version after task navigation, refresh and due-date changes. |
+| Partner BB-EX-01/02 | Case 05 reuses post-logout and fresh-session private-detail denial with the newly saved request address. |
+| Partner BB-EX-03 | Case 05 compares a missing valid UUID with foreign-record denial, then confirms B's own request remains readable. |
+| Partner BB-EX-04 | Case 08 rechecks fulfilled/pending controls and exactly one active Loan after refresh. This remains UI evidence; it is not an API replay assertion. |
+| Lab 6 controlled Email correction, Issue #66 | Case 01 repeats missing Email/Password browser validation and valid login; [original correction/retest](../../../labs/lab-06/defect-register.md) remains historical. |
+| Lab 7 cancellation, AC-F03-10–16 / AC-F04-10–13 | Case 05 cancels S only after duplicate/ownership checks, verifies persisted CANCELLED and safe denial; case 07 checks fulfilled cancellation denial. Existing automated ordered-race evidence remains separate from human results. |
+| Sprint 2–3 F-05–F-10 and shared shell | Cases 09–12 add return/due boundaries, administration/search, history/null attribution/restart and reporting/invalidation. Cases 01–12 and the existing WP-07 checklist cover affected role routes, focus, responsive states and recovery. |
+
+Execute in order 01–12, retaining S for cases 03–05 and R/C for cases 06–09. For each source adaptation record its source ID within the existing case evidence, independent tester, starting state, expected/actual, final SHA/revision and defect/retest outcome. After any relevant fix, repeat the affected journey and its dependent checks on the corrected final version; do not copy historical PASS values. Local candidate acceptance and final deployed confirmation must identify their respective versions. All executions remain pending.
 
 ### Execution procedures for the 12 UAT cases
 
 #### Member 2: prepare an isolated environment for independent testers
 
-Do not use the repository's default Compose project: `compose.yaml` hard-codes shared names, volume and port. The `wp08human1205` environment described above is already prepared and reported running at `b706f43`; do not run the setup or cleanup commands while it is in use. The commands below are retained as a future recreation procedure, only after testing is complete and the operator has established that the chosen project name and port are free. The checkout must match the reviewed test candidate. They create a separate local override, never assessed data. Docker Desktop must be running.
+The existing `wp08human1205` environment at `b706f43` is reported running at `http://127.0.0.1:13085/`; preserve it during handoff. Recreating a separate environment does not require resetting or restarting it. Use the standalone, credential-free root [Compose template](../../../../compose.wp08-uat.yaml), never the default `compose.yaml` with shared names and ports. The former Windows procedure depended on an untracked `compose.wp08-verification.yaml`; the template replaces that dependency.
 
-```powershell
-Set-Location 'F:\KMUTT CPE SE Project\borrowbase-wp08-final-reproduction'
-docker compose ls --all
-Get-NetTCPConnection -LocalPort 13085 -State Listen -ErrorAction SilentlyContinue
-$text = Get-Content -Raw compose.wp08-verification.yaml
-$text = $text.Replace('APP_ORIGIN: http://localhost:5173','APP_ORIGIN: http://127.0.0.1:13085')
-$text = $text.Replace('127.0.0.1::3000','127.0.0.1:13085:3000')
-$text = $text.Replace('POSTGRES_DB: wp07','POSTGRES_DB: wp08_uat_owned')
-$text = $text.Replace('/wp07?schema=public','/wp08_uat_owned?schema=public')
-$text = $text.Replace('pg_isready -U wp07 -d wp07','pg_isready -U wp07 -d wp08_uat_owned')
-Set-Content -Encoding utf8 compose.wp08-human.local.yaml $text
-docker compose -p wp08human1205 -f compose.wp08-human.local.yaml up -d --wait --wait-timeout 90 db
-if ($LASTEXITCODE -ne 0) { throw 'UAT database startup failed' }
-docker compose -p wp08human1205 -f compose.wp08-human.local.yaml --profile maintenance run --rm maintenance npm run db:migrate
-if ($LASTEXITCODE -ne 0) { throw 'UAT migrations failed' }
-docker compose -p wp08human1205 -f compose.wp08-human.local.yaml --profile maintenance run --rm maintenance npm run db:seed
-if ($LASTEXITCODE -ne 0) { throw 'UAT seed failed' }
-Get-Content -Raw 'F:\KMUTT CPE SE Project\borrowbase-sprint3-wp08\docs\sprints\sprint-3\evidence\wp08-uat-fixtures.sql' | docker compose -p wp08human1205 -f compose.wp08-human.local.yaml exec -T db psql -v ON_ERROR_STOP=1 -U wp07 -d wp08_uat_owned
-if ($LASTEXITCODE -ne 0) { throw 'UAT fixture setup or checks failed' }
-docker compose -p wp08human1205 -f compose.wp08-human.local.yaml up -d --build app
-if ($LASTEXITCODE -ne 0) { throw 'UAT application startup failed' }
-$apiReady = $false
-for ($attempt = 0; $attempt -lt 30; $attempt++) {
-  try {
-    $probe = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:13085/api/ready
-    if ($probe.StatusCode -eq 200) { $apiReady = $true; break }
-  } catch { }
-  Start-Sleep -Seconds 1
-}
-if (-not $apiReady) { throw 'UAT API readiness timed out' }
-if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:13085/api/health).StatusCode -ne 200) { throw 'UAT health check failed' }
+For a clean macOS checkout, install Git, Docker Desktop (running, with Linux/amd64 emulation available on Apple Silicon), Compose supporting `up --wait`, and the standard `openssl`, `curl` and `lsof` commands. No host Node/npm installation is needed: build, migration and seed use the existing Dockerfile. From the repository root at the reviewed candidate, run the following in a fresh **bash** shell (`bash` from Terminal). Keep this shell open through handoff and cleanup. It stops on failure; do not rerun a partially completed setup against an existing fixture database.
+
+```bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+git rev-parse HEAD  # record the actual application/setup revision
+export WP08_UAT_PROJECT="wp08mac-$(openssl rand -hex 8)"
+export WP08_UAT_PORT=13086  # separate from the retained environment's 13085
+if lsof -nP -iTCP:"$WP08_UAT_PORT" -sTCP:LISTEN >/dev/null; then
+  echo 'Choose a free loopback port before setup' >&2
+  exit 1
+fi
+# A fresh project must have no pre-existing resources; do not reuse another project.
+if [ -n "$(docker container ls -aq --filter "label=com.docker.compose.project=$WP08_UAT_PROJECT")" ]; then
+  echo 'Project has existing containers; choose a fresh project name' >&2
+  exit 1
+fi
+for resource in volume network; do
+  if [ -n "$(docker "$resource" ls --quiet --filter "label=com.docker.compose.project=$WP08_UAT_PROJECT")" ]; then
+    echo 'Project already exists; choose a fresh project name' >&2
+    exit 1
+  fi
+done
+# Hex avoids URL/shell interpolation problems. Never print these values in evidence.
+export WP08_DB_PASSWORD="$(openssl rand -hex 24)"
+export CSRF_SECRET="$(openssl rand -hex 32)"
+export SEED_BORROWER_PASSWORD="$(openssl rand -hex 16)"
+export SEED_CUSTODIAN_PASSWORD="$(openssl rand -hex 16)"
+wp08() { docker compose --project-directory "$PWD" -p "$WP08_UAT_PROJECT" -f compose.wp08-uat.yaml "$@"; }
+wp08 config --quiet
+wp08 up -d --wait --wait-timeout 90 db
+wp08 --profile maintenance build maintenance
+wp08 --profile maintenance run --rm maintenance npm run db:migrate
+wp08 --profile maintenance run --rm maintenance npm run db:seed
+wp08 exec -T db psql -v ON_ERROR_STOP=1 -U wp07 -d wp08_uat_owned   < docs/sprints/sprint-3/evidence/wp08-uat-fixtures.sql
+wp08 up -d --build app
+api_ready=false
+for attempt in {1..30}; do
+  if curl --fail --silent --max-time 2 "http://127.0.0.1:$WP08_UAT_PORT/api/ready" >/dev/null; then
+    api_ready=true
+    break
+  fi
+  sleep 1
+done
+[ "$api_ready" = true ]
+for route in /api/health /; do
+  curl --fail --silent --max-time 2 "http://127.0.0.1:$WP08_UAT_PORT$route" >/dev/null
+done
+printf 'Prepared project %s at http://127.0.0.1:%s/\n' "$WP08_UAT_PROJECT" "$WP08_UAT_PORT"
 ```
 
-Both probes must return 200; stop on any failed command. Database startup waits up to 90 seconds for the configured PostgreSQL healthcheck before migrations; API readiness has 30 attempts with a two-second request timeout and one-second delay. The override was validated with `docker compose config --quiet`: origin `http://127.0.0.1:13085`, loopback port 13085, database `wp08_uat_owned` and its healthcheck match. The flags are supported by installed Compose; this validation did not start another service or execute human UAT. Actual local URL for this prepared configuration: `http://127.0.0.1:13085/`. The seeded synthetic accounts are `borrower@example.test` and `custodian@example.test`; the fixture creates `borrower-b@example.test` with A's synthetic password hash. Synthetic-only passwords are the `SEED_BORROWER_PASSWORD` and `SEED_CUSTODIAN_PASSWORD` values in the local override; share them privately, never in evidence. The one-shot fixture checks the database name and user, rejects existing fixture rows, and checks S/M/L/C/R plus A's historical-null returned Loan and B's attributed returned Loan; these checks do not themselves prove a database is isolated, so verify the owned Compose project before execution. Expected final table: C SERVICEABLE/0 active/2 pending; H1 and H2 SERVICEABLE/0/0; L SERVICEABLE/1/0; M MAINTENANCE/0/0; R SERVICEABLE/0/1; S SERVICEABLE/0/0. It was executed successfully on a fresh disposable `wp08fixture1205` project, then that project's container, volume, network and image were removed. UAT is sequential and mutates fixtures; document case order and recreate a fresh owned project if cases must be repeated. Member 2 prepares the environment; a different independent person executes UAT and records their own identity and results. All results remain pending.
+Do not execute this setup merely to validate the instructions. `config --quiet` validates configuration without starting services; use generated temporary environment values and do not publish resolved configuration containing secrets. The template scopes containers, network, images and volume to the selected project, publishes only the app on loopback and has no database host port or shared resource names. Both database URLs, PostgreSQL configuration and healthcheck match the fixture guard (`wp08_uat_owned`, user `wp07`). `NODE_ENV=development` intentionally allows local HTTP session cookies, matching the retained local setup; this is not a production configuration. Docker build and pulls need network access and sufficient disk space. A port claimed after the preflight makes app startup fail; choose another free port in a fresh setup rather than changing an in-use environment.
 
-After **all** testers finish and evidence is saved, remove only this project and its synthetic data:
+Stop on any failed command. Database startup waits up to 90 seconds; API readiness allows 30 attempts with two-second request timeouts and one-second delays. Seeded accounts are `borrower@example.test` and `custodian@example.test`; the fixture adds `borrower-b@example.test` with A's password hash. Share the generated seed passwords privately with testers; retain project/port and credentials securely for the session, never in committed files or evidence. The one-shot fixture refuses existing fixture rows and checks expected state. Expected final table: C SERVICEABLE/0 active/2 pending; H1 and H2 SERVICEABLE/0/0; L SERVICEABLE/1/0; M MAINTENANCE/0/0; R SERVICEABLE/0/1; S SERVICEABLE/0/0. Historical fixture execution passed on disposable `wp08fixture1205`; this is not a new macOS execution result. UAT is sequential and mutates fixtures; record case order and use a fresh owned project for repeats. All independent UAT results remain pending.
 
-```powershell
-docker compose -p wp08human1205 -f compose.wp08-human.local.yaml down --volumes --remove-orphans --rmi local
-docker ps -a --filter label=com.docker.compose.project=wp08human1205
-docker volume ls --filter label=com.docker.compose.project=wp08human1205
-docker network ls --filter label=com.docker.compose.project=wp08human1205
+Only after every tester finishes and evidence is saved, in the same shell and checkout, verify the recorded project identity and remove **that new project only**. Never substitute `wp08human1205`:
+
+```bash
+case "$WP08_UAT_PROJECT" in wp08mac-*) ;; *) echo 'Unexpected project' >&2; exit 1 ;; esac
+wp08 ps -a  # compare project and containers with the recorded setup identity
+# After confirming ownership:
+wp08 down --volumes --remove-orphans --rmi local
+for resource in container volume network; do
+  docker "$resource" ls --quiet --filter "label=com.docker.compose.project=$WP08_UAT_PROJECT"
+done
+unset WP08_DB_PASSWORD CSRF_SECRET SEED_BORROWER_PASSWORD SEED_CUSTODIAN_PASSWORD
 ```
 
-The volume deletion destroys only this synthetic test project's data. Do not run cleanup while testing is in progress. Do not commit the local override or record credentials, cookies or tokens.
+Cleanup destroys this synthetic project's data. Do not clean up while testing is in progress. If the shell is lost, recover its project identity and secrets from the private session record before using Compose; never guess an existing project or reset assessed data.
 
 Common record for every case: independent tester ______; date ______; commit ______; deployed revision/digest ______; actual ______; PASS/FAIL/SKIPPED/INCOMPLETE ______; sanitized evidence ______; defect ID ______; retest version/result ______. Before testing, the owner provides an isolated authorized environment, two active Borrowers A/B, a Custodian, privately distributed credentials, and synthetic Assets: available S, maintenance M, active-loaned L, competing-request C and separate available return fixture R. Check expected initial state; stop affected cases if it differs. Use separate browser profiles. Never reset assessed data or repeat an uncertain write automatically.
 
-1. **BB-UAT-01 — F-01 AC-F01-01/04:** At `#/login`, sign in as A; confirm identity and role links. Reload; sign out; reload `#/my-requests`. Expect retained login before sign-out and sign-in required afterwards.
+1. **BB-UAT-01 — F-01 AC-F01-01/04/09:** At `#/login`, try missing Email with nonempty Password, then missing Password with populated Email; expect required-field feedback and no login POST. Try an incorrect password; expect safe failure without protected data. Then sign in as A; confirm identity and role links. Reload; sign out; reload `#/my-requests`. Expect retained login before sign-out and sign-in required afterwards.
 2. **BB-UAT-02 — F-02 AC-F02-01/02:** As A open `#/equipment`, inspect S/M/L and each `#/equipment/<id>`. Expect only S SERVICEABLE and available; M and L cannot be requested. Attempt an unavailable request via authorized API test procedure and verify safe rejection/no write.
 3. **BB-UAT-03 — F-03 AC-F03-01/03/06:** As A open S detail, choose request, submit once at `#/equipment/<id>/request`. Open `#/my-requests/<id>` and reload. Expect one PENDING request with stable ID and S still available, with no Loan.
 4. **BB-UAT-04 — F-03 AC-F03-07:** With A's S request pending, submit another for S once. Expect duplicate conflict; original request ID and count unchanged.
-5. **BB-UAT-05 — F-03 AC-F03-03/04:** As B open `#/my-requests` then directly enter A's saved `#/my-requests/<id>`. Expect B's own records only and indistinguishable not-found for A's record; confirm A's unchanged record.
+5. **BB-UAT-05 — F-03 AC-F03-03/04/10–15; F-04 AC-F04-10:** As B open `#/my-requests` then directly enter A's saved `#/my-requests/<id>`. Expect B's own records only; compare A's detail with `#/my-requests/00000000-0000-4000-8000-000000000000`, expecting indistinguishable not-found and no private data. Reopen B's C request as a positive control and confirm A's unchanged S request. Save A's private detail address; after logout and in a fresh signed-out context open it and expect sign-in with no protected detail (partner BB-EX-01–03). Reauthenticate A. Only now exercise Lab 7 cancellation on S: before cancellation, B's attempt on A's request must be concealed as 404 and Custodian cancellation denied as 403, using authorized same-origin API calls with each session's CSRF token kept private; confirm unchanged state. As A confirm Cancel once, reload and expect the same request ID persisted as CANCELLED with cancellation timestamp, S still available and no Loan. Retry cancellation and attempt Custodian checkout of that cancelled request via authorized API: expect 409 and unchanged request/Asset/Loan state. A can then create a new PENDING request for S; retain both records. Do not cancel C or R.
 6. **BB-UAT-06 — F-04 AC-F04-02:** With a synthetic pending request, use an authorized same-origin API client as A to POST its Custodian checkout endpoint with the session's CSRF token kept private. Expect 403 FORBIDDEN and no request/Loan change; a CSRF error alone does not prove role denial.
-7. **BB-UAT-07 — F-04 AC-F04-01/03:** As Custodian open `#/requests`, locate R's pending request and confirm checkout once. Verify fulfilled request and one active Loan at `#/loans`, then as owner reload `#/my-loans`; expect same Loan and unavailable Asset.
-8. **BB-UAT-08 — F-04 AC-F04-07:** With A and B each pending on available C, confirm one checkout at `#/requests`. Expect one Loan, only winner fulfilled and the other request still PENDING; attempt losing checkout and expect conflict/no second Loan.
+7. **BB-UAT-07 — F-04 AC-F04-01/03:** As Custodian open `#/requests`, locate R's pending request and confirm checkout once. Verify fulfilled request and one active Loan at `#/loans`, then as owner reload `#/my-loans`; expect same Loan and unavailable Asset. As the owner, attempt cancellation of the fulfilled R request through the authorized API; expect 409 and unchanged fulfilled request/Loan.
+8. **BB-UAT-08 — F-04 AC-F04-07:** With A and B each pending on available C, confirm one checkout at `#/requests`. Expect one Loan, only winner fulfilled and the other request still PENDING; attempt losing checkout and expect conflict/no second Loan. Refresh and verify the fulfilled request has no checkout action, the loser remains pending/unavailable, and the same single active Loan remains (partner BB-EX-04; UI restriction is separate from API denial evidence).
 9. **BB-UAT-09 — F-05 AC-F05-01/03/04 and F-06 AC-F06-01/04/05:** At `#/loans`, record R's checkout/due and serviceability, confirm return, then retry the return through authorized API. Expect 168-hour due, one return with actor/time, repeat 409, unchanged serviceability and history at `#/history`. Boundary-time verification requires controlled test clock/fixture; record separately.
 10. **BB-UAT-10 — F-07 AC-F07-05/08 and F-08 AC-F08-01/02/03:** As Custodian use `#/inventory/models/new` and `#/inventory/assets/new` for approved synthetic data, try duplicate code and prohibited reassignment/retirement, then search/filter `#/equipment`. Expect safe rejection without history damage and ordered, correctly filtered results.
 11. **BB-UAT-11 — F-09 AC-F09-03/05/06:** With owned, foreign and historical-null returned Loans, inspect `#/history` separately as A, B and Custodian. Expect own-only Borrower history, department Custodian history, correct order/actors and null fallback. After separately authorized actual API restart, reauthenticate and compare IDs/timestamps/attribution.
 12. **BB-UAT-12 — F-10 AC-F10-01–06:** As Custodian open `#/reports`; reconcile categories, serviceability, available/active/overdue to the synthetic fixture, then confirm checkout, return and inventory change and verify report refresh. As Borrower directly attempt route/API; expect denial. Record actual results and any defect; do not infer human acceptance from CI.
+
+For the Sprint 2–3 endpoints exercised in cases 09–12, include authorized same-origin API checks for anonymous and wrong-role denial where applicable, plus foreign/missing Borrower Loan/history access with own-record positive controls. Confirm denied mutations leave state unchanged. Hidden navigation alone is insufficient. Use the existing feature contracts and per-AC mappings for endpoint/error expectations; retain scoped CI results separately rather than claiming every automated security assertion was independently executed.
 
 For each case use evidence filename `BB-UAT-<01–12>-<tested-short-sha>-<date>.md`; record role, initial fixture identifiers, numbered actions, expected and actual observations, independent tester, date, result and defect/retest reference. Keep credentials and tokens out of evidence. For the accessibility matrix use `a11y-<role>-<width>-<route>-<tested-short-sha>.md` and record the same fields, including browser and assistive technology.
 
@@ -217,11 +259,11 @@ gcloud run revisions describe <SERVING_REVISION> --region=asia-southeast1 --proj
 
 Expected: reviewed main SHA and successful release workflow, matching immutable image digest/amd64 child, Ready revision and approved traffic. After separately authorized deployment, run the repository `deploy/smoke_test.py` against the verified service URL and execute approved synthetic role/ownership and domain cases. A restart/redeploy and durable-record comparison require separate release-owner authorization and are not executed or claimed here.
 
-## Proposed update to existing PR #117 — not submitted
+## PR #117 description replacement — prepared for review, not submitted
 
 Related to #110. This PR prepares final product acceptance evidence; it does not assert that final acceptance is complete.
 
-PR #117 / Issue #110 is open at `b706f4322f2445a059ff662c4efe1ce6d80c3ae4`, including staging `8dbc222`, Reporting UI PR #116 and WP-07 PR #115. All six required PR checks succeeded. The SRS, feature inventory, SDS, traceability, browser plan, per-AC inventory and acceptance handoff preserve historical evidence while recording integrated results and open gates. This documentation reconciliation is a subsequent local change for review and manual push.
+PR #117 / Issue #110 is open at documentation head `de2db9f45e917b2db316ff9bc9fe33c380a79938`, including staging `8dbc222`, Reporting UI PR #116 and WP-07 PR #115. CI #72 passed all six checks on synthetic merge `4b7671b` (107 backend and 248 frontend tests; B-01–B-12). The SRS, feature inventory, SDS, traceability, browser plan, per-AC inventory and acceptance handoff preserve historical evidence while recording integrated results and open gates. The prepared UAT application remains at `b706f43`; `de2db9f` changed documentation only. Subsequent setup and mapping corrections await review and have no new CI result.
 
 Historical CI #70 tested synthetic merge `e0755ef` (WP-07 source `95466cd`, base `e5b77ea`): six jobs passed, including typecheck/build, 106 backend and 247 frontend tests, guarded PostgreSQL suites, Docker build and B-01–B-12. Controlled contention, returned-history process restart, five-migration populated upgrade and corrected NFR-05 tests are included. Four-endpoint p95 was 9.009855/5.102033/8.483778/9.938872 ms, 100 samples each and zero unexpected errors. Those counts and measurements belong to CI #70, not a new measurement on `b706f43`.
 

@@ -6,14 +6,14 @@ BorrowBase is a hypothetical KMUTT Computer Engineering equipment lending system
 
 ## Features
 
-The Sprint 1 increment implements the core equipment borrowing workflow.
+The integrated Sprint 3 candidate includes F-01–F-10 and the approved Lab 7 cancellation change. Implementation and automated evidence do not establish final independent acceptance; see the WP-08 handoff above.
 
 ### Implemented in Sprint 1
 
 - **SYS-01 — Database Foundation:** PostgreSQL database, Prisma schema and migrations, synthetic seed data, and data integrity constraints.
 - **F-01 — Authentication and Role-Based Access Control:** Borrower and Custodian login, logout, database-backed sessions, authentication guards, role authorization, and Origin/CSRF protection.
 - **F-02 — Equipment Catalog and Availability:** Browse equipment, view Asset details, and check availability based on serviceability and active Loans.
-- **F-03 — Borrowing Request Management:** Borrowers can submit equipment requests and view their borrowing records.
+- **F-03 — Borrowing Request Management:** Borrowers can submit equipment requests, cancel their own pending requests and view their borrowing records.
 - **F-04 — Custodian Checkout and Loan Creation:** Custodians can review pending requests, check out eligible Assets, and create active Loan records using a database transaction.
 
 ### Sprint 1 Borrowing Workflow
@@ -28,13 +28,12 @@ The Sprint 1 increment implements the core equipment borrowing workflow.
 8. The equipment becomes unavailable while the Loan is active.
 9. The Borrower can view the active Loan in the application.
 
-### Planned for Future Sprints
+### Integrated Sprint 2–3 capabilities
 
-The following capabilities are planned for later development:
-
-- Equipment returns and Loan completion.
-- Inventory maintenance and administration.
-- Reporting and additional management features.
+- **F-05/F-06:** returns, 168-hour due dates and derived overdue status.
+- **F-07/F-08:** inventory administration, catalog search/filtering and refresh after confirmed changes.
+- **F-09/F-10:** completed borrowing history and Custodian inventory reporting.
+- Task-based role navigation and responsive pages; independent UAT and human accessibility acceptance remain pending.
 
 The system currently uses synthetic accounts and equipment data for local development and testing. It is not connected to real university services.
 
@@ -53,6 +52,8 @@ The system currently uses synthetic accounts and equipment data for local develo
 - PostgreSQL command-line tools for the `createdb` examples below. Alternatively, create the databases using your database administration tool.
 
 Run all commands from the repository root unless noted otherwise.
+
+For isolated Docker setup on macOS, use the [WP-08 setup procedure](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#member-2-prepare-an-isolated-environment-for-independent-testers) and [sanitized Compose template](compose.wp08-uat.yaml). It includes locally generated configuration, migration/seed, fixtures and readiness checks without requiring host Node/PostgreSQL. Preserve the existing UAT environment. The [Lab 5 Docker runbook](docs/labs/lab-05/docker.md) retains the separate fixed-name local configuration; do not combine it with the isolated template. Deployment and post-deployment procedures are in the [deployment runbook](docs/labs/lab-05/deployment.md) and [release-stage checklist](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#authorized-release-stage-checklist--all-pending); production execution requires separate authorization.
 
 ## Local setup
 
@@ -143,7 +144,7 @@ WP-02 startup-only safety probe (not a browser test or full E2E runner): `node s
 
 WP-02 Phase A.2 real-stack smoke: `npm run test:e2e:smoke`. Install the locked dependencies and Playwright Chromium first (`npm ci`, `npm run db:generate`, `npx --no-install playwright install chromium`). The smoke extends the startup probe: it compares database and PostgreSQL system identity over the owned connection before migrations or seed, creates isolated synthetic fixtures, and checks real browser authentication and the database-backed catalog through Vite. It does not implement B-01–B-11. `node scripts/e2e/startup-probe.mjs --fail-after-fixtures` checks cleanup on failure; `--hold-after-smoke` waits for Ctrl+C after the browser closes. These modes create and remove only newly owned resources. Raw browser artifacts, if added later, must remain private under `.playwright-private/`.
 
-The real-browser baseline command is `npm run test:e2e:baseline`. It runs B-01–B-11 sequentially against the same owned-stack lifecycle, with separate browser contexts and scenario-specific fixture data. It exits nonzero on an assertion failure. Traces and screenshots contain sensitive synthetic session material and stay under ignored `.playwright-private/`; do not upload raw traces. Review the [local baseline evidence](docs/sprints/sprint-3/evidence/wp02-browser-baseline.md) for results and limits before using it as release evidence.
+The real-browser baseline command is `npm run test:e2e:baseline`. It runs B-01–B-12 sequentially against the same owned-stack lifecycle, with separate browser contexts and scenario-specific fixture data. It exits nonzero on an assertion failure. Traces and screenshots contain sensitive synthetic session material and stay under ignored `.playwright-private/`; do not upload raw traces. Review the [local baseline evidence](docs/sprints/sprint-3/evidence/wp02-browser-baseline.md) for results and limits before using it as release evidence.
 
 WP-01 full guarded reproduction (Node 24.14.x and Docker with the pinned PostgreSQL 16 image required):
 
@@ -156,44 +157,7 @@ node --test scripts/postgres-safety.test.mjs
 
 Run from the repository root without `DATABASE_URL`, `APP_ORIGIN`, PostgreSQL connection variables, Docker host/context overrides, or test-container overrides in the environment. The command refuses overrides, creates unique labelled Docker containers and separate databases, uses loopback-only dynamically allocated ports, runs all PostgreSQL integration, foundation, seed-preservation and F-06 migration/rollout suites, and removes only the exact container IDs whose ownership labels and names it verifies. F-04's existing test requires the fixed database name `borrowbase_sys01_f02_test`; it is created only inside the unique disposable container. The F-05 forwarder preserves the PostgreSQL server-side loopback check. The runner emits the container IDs and database names, never credentials. A failure or a refused cleanup is reported as failure. If interrupted forcibly or Docker becomes unavailable, inspect only the reported owned container IDs and their `org.borrowbase.wp01.owner` labels before any manual cleanup; never remove an unknown or historical container. Review the command output for each suite and cleanup results.
 
-The older manual instructions below are retained for historical context; the guarded runner above is the WP-01 full-suite command.
-
-Database tests are separate from ordinary application startup. Use a dedicated disposable database, never the running application's database or shared data. Both database suites require `SYS01_TEST_DATABASE=true` and a database name equal to `borrowbase_sys01` or beginning with `borrowbase_sys01_`.
-
-Create a dedicated test database:
-
-```bash
-createdb borrowbase_sys01_test
-cp .env.example .env.test
-```
-
-Edit the ignored `.env.test` file: point `DATABASE_URL` to that disposable database, add `SYS01_TEST_DATABASE=true`, and configure the two synthetic seed passwords. The existing F-01 PostgreSQL suite expects the fixture passwords specified in [auth.postgres.test.ts](backend/tests/auth.postgres.test.ts); use those values only in this isolated test configuration. Keep values shell-compatible, quoting them where necessary.
-
-In a separate test terminal, load that configuration and prepare the database:
-
-```bash
-set -a
-. ./.env.test
-set +a
-npm run db:generate
-npm run db:migrate
-npm run db:seed
-```
-
-Then run the relevant checks:
-
-```bash
-# Real PostgreSQL F-01 authentication tests only
-npm run test -w backend -- tests/auth.postgres.test.ts
-
-# SYS-01 database-foundation tests
-npm run test:db
-
-# All backend and frontend tests (includes F-01 PostgreSQL tests, not SYS-01 tests)
-npm test
-```
-
-The database suites mutate test data. In particular, the F-01 suite removes sessions for its seeded users during cleanup. Close the test terminal when finished to avoid reusing its database environment for ordinary startup.
+Use the guarded runner for full PostgreSQL verification: suites have different database safety requirements, so a single exported `DATABASE_URL` plus `npm test` is not a full-suite reproduction procedure. Keep test database settings out of the application shell.
 
 ## Project Structure
 
@@ -230,7 +194,7 @@ This tree shows the current implementation only; planned architecture is not pre
 
 ## Limitations
 
-- Selected genuine browser QA exists, but there is no repository-native Playwright E2E suite. Detailed acceptance evidence belongs in the F-01 contract.
+- The repository-native Playwright baseline covers B-01–B-12; it does not replace independent UAT or human accessibility review. Final acceptance remains pending.
 - Local HTTP verification does not establish deployed HTTPS/Secure-cookie behavior or comprehensive production log secrecy. Production configuration requires an HTTPS origin.
 - Login limiting is process-local, not distributed.
-- Three known high-severity Prisma dependency audit findings remain unresolved; see the [dependency disclosure](docs/sys01-database.md#dependency-audit). No automatic Prisma upgrade is applied.
+- Dependency-owner disposition remains open; the [WP-08 dependency exposure record](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#dependency-exposure) distinguishes the recorded runtime and build/test findings. Historical audits are not new measurements or accepted risks.
