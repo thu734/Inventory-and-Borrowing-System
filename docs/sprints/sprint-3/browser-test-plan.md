@@ -18,8 +18,8 @@ The real-stack Playwright baseline exercises the application through the browser
 | B-10 Recovery | Read failures can be retried. A delayed or uncertain mutation does not report false success, automatically retry, or send a duplicate. Reconciliation uses authoritative reads; committed mutations refresh dependent views without stale responses overwriting newer data. |
 | B-11 Responsive and keyboard behavior | At 360px, 768px and 1280px, verify page overflow, reachable primary actions, labels, menu expansion/closure, task-heading focus, Escape/return focus and representative long content. Include both roles and key form, list, detail, loading and error states. Use populated records, maximum-length Asset codes/model names and expanded record identifiers; retain L-02 detail/filter and L-04 history assertions. |
 
-B-12 Reports is not part of this issue's acceptance run. Add it with F-10 in #108; do not mark it passed or skipped as evidence of reporting behavior.
+B-12 Reports is part of final integrated acceptance once the F-10 route and reporting UI are present. WP-07 does not infer a manual or real-browser pass from component/API tests; until that run is recorded, classify B-12 as **INCOMPLETE**, not PASS or SKIPPED.
 
 ## Current execution status
 
-B-01–B-11 are present in the baseline runner. The Issue #105 local frontend tests do not exercise real authentication, PostgreSQL persistence or Docker orchestration. Real-stack Playwright and PostgreSQL results for the current revision are pending the existing Linux CI run; final UI acceptance remains separate from automated test results.
+B-01–B-11 passed the guarded no-artifact real-stack baseline on the WP-07 candidate, including an L-01 subset. L-02 detail/filter, L-03 inventory reference/form and L-04 history assertions have partial automated coverage through B-03/B-08/B-09/B-11 and component tests. L-05 visual review remains pending. B-12 and report invalidation remain incomplete until the reporting UI is integrated. All named manual accessibility and visual checks remain pending; see the [manual checklist](evidence/wp07-manual-checklist.md).

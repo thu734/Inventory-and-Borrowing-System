@@ -8,6 +8,10 @@ const prohibited = /^(DATABASE_URL|DIRECT_URL|SYS01_TEST_DATABASE|F06_TEST_CONTA
 const inherited = Object.keys(process.env).filter(key => prohibited.test(key));
 if (inherited.length) throw new Error(`Refusing inherited connection overrides: ${inherited.join(', ')}`);
 if (process.argv.length !== 2) throw new Error('This runner accepts no arguments or external resource overrides');
+const requestedSuite = process.env.BORROWBASE_TEST_SUITE;
+if (requestedSuite !== undefined && !/^(auth|f02|f03|f04|f05|f06_checkout|f06_loans|f07|foundation|seed|f09|nfr05|f10|f10_fault)$/.test(requestedSuite)) {
+  throw new Error('Refusing unknown named suite.');
+}
 
 const nonce = randomBytes(12).toString('hex');
 const secret = randomBytes(24).toString('hex');
@@ -84,10 +88,12 @@ try {
     ['f05', 'backend/tests/f05.postgres.test.ts'], ['f06_checkout', 'backend/tests/f06.checkout.postgres.test.ts'],
     ['f06_loans', 'backend/tests/f06.loans.postgres.test.ts'], ['f07', 'backend/tests/f07.postgres.test.ts'],
     ['foundation', 'prisma/tests/foundation.test.ts'], ['seed', 'prisma/seed-tests/seed.postgres.test.ts'],
+    ['f09', 'backend/tests/f09.restart.postgres.test.ts'],
+    ['nfr05', 'backend/tests/nfr05.http.postgres.test.ts'],
     ['f10', 'backend/tests/f10.postgres.test.ts'],
     ['f10_fault', 'backend/tests/f10.fault.postgres.test.ts'],
   ];
-  for (const [suite, test] of suites) {
+  for (const [suite, test] of suites.filter(([suite]) => requestedSuite === undefined || suite === requestedSuite)) {
     checkInterrupted();
     assertOwned(id, name);
     // F-04 hard-codes this name; it is safe only inside this unique container.
@@ -104,12 +110,14 @@ try {
     if (suite === 'auth') await node(['node_modules/tsx/dist/cli.mjs', 'prisma/seed.ts'], env);
     await node(['node_modules/vitest/vitest.mjs', 'run', test], env);
   }
-  const f06name = `borrowbase-f06-test-${nonce}`;
-  const f06 = create(f06name, ['--network', 'none']);
-  await ready(f06);
-  assertOwned(f06, f06name);
-  console.log(`\nWP-01 F-06 migration and rollout: owned container ${f06.slice(0, 12)}`);
-  await node(['--test', 'prisma/tests/f06-migration.test.cjs', 'prisma/tests/f06-rollout.test.cjs'], { ...baseEnv, F06_TEST_CONTAINER: f06name });
+  if (requestedSuite === undefined) {
+    const f06name = `borrowbase-f06-test-${nonce}`;
+    const f06 = create(f06name, ['--network', 'none']);
+    await ready(f06);
+    assertOwned(f06, f06name);
+    console.log(`\nWP-01 F-06 migration and rollout: owned container ${f06.slice(0, 12)}`);
+    await node(['--test', 'prisma/tests/f06-migration.test.cjs', 'prisma/tests/f06-rollout.test.cjs', 'prisma/tests/populated-upgrade.test.cjs'], { ...baseEnv, F06_TEST_CONTAINER: f06name });
+  }
 } catch (error) {
   failed = true;
   console.error(`WP-01 FAILED: ${String(error.message).replaceAll(secret, '[redacted]')}`);
