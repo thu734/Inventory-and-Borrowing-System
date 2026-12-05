@@ -1,5 +1,7 @@
 # BorrowBase
 
+For current-candidate verification and final acceptance limitations, see the [WP-08 handoff](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md). Use `node scripts/e2e/startup-probe.mjs --baseline-no-artifacts` when screenshots and traces are not authorized; this guarded command still requires Docker and the pinned Playwright browser.
+
 BorrowBase is a hypothetical KMUTT Computer Engineering equipment lending system built for CPE 334. It uses synthetic accounts and equipment data, not real university integrations.
 
 ## Features

@@ -1,5 +1,7 @@
 # BorrowBase — Software Requirements Specification
 
+WP-08 verification note: approved requirements below are unchanged. Current-candidate verification and acceptance limitations are recorded in [traceability](traceability.md#wp-08-current-candidate-reconciliation--5-december-2026) and the [WP-08 handoff](sprints/sprint-3/evidence/wp08-acceptance-handoff.md).
+
 > **Q-02 Final Decision — 12 November 2026**
 >
 > Confirmed by Member 2, the F-04 feature owner.
