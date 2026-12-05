@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { CustodianWorkspace } from './CustodianWorkspace';
+import { CheckoutDialog } from './CheckoutDialog';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('../../lib/api-client', async original => ({ ...(await original<typeof import('../../lib/api-client')>()), request: api.request }));
@@ -94,14 +95,20 @@ it('retains an uncertain checkout through detail, list re-entry and failed refre
   expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(1);
 });
 
-it('preserves an unsubmitted checkout confirmation across task navigation', async () => {
+it('closes an unsubmitted checkout confirmation on task departure and releases modal isolation', async () => {
   api.request.mockImplementation(async (path: string) => ({ items: path.startsWith('/custodian/borrow-requests') ? [pending] : [] }));
   const view = render(<CustodianWorkspace task="requests" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Checkout' }));
   expect(screen.getByRole('button', { name: 'Confirm checkout' })).toBeVisible();
   view.rerender(<CustodianWorkspace task="loans" />);
+  await screen.findByText('No active Loans.');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.querySelector('[inert]')).toBeNull();
+  screen.getByRole('button', { name: 'Refresh records' }).focus();
+  expect(screen.getByRole('button', { name: 'Refresh records' })).toHaveFocus();
   view.rerender(<CustodianWorkspace task="requests" />);
-  expect(await screen.findByRole('button', { name: 'Confirm checkout' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Checkout' })).toBeEnabled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(0);
 });
 
@@ -186,4 +193,21 @@ it.each(['checkout', 'return'] as const)('%s dialog traps focus, isolates backgr
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: kind === 'checkout' ? 'Checkout' : 'Return' })).toHaveFocus();
   expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(0);
+});
+
+it('isolates only a visible dialog and releases background focus when hidden', () => {
+  const cancel = vi.fn();
+  const content = (visible: boolean) => <><button>Background action</button><CheckoutDialog label="Review checkout" visible={visible} onCancel={cancel}><button data-safe-action>Cancel</button></CheckoutDialog></>;
+  const view = render(content(false));
+  expect(document.querySelector('[inert]')).toBeNull();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  view.rerender(content(true));
+  expect(screen.getByRole('button', { name: 'Background action' }).closest('[inert]')).not.toBeNull();
+  view.rerender(content(false));
+  expect(document.querySelector('[inert]')).toBeNull();
+  const background = screen.getByRole('button', { name: 'Background action' });
+  background.focus();
+  expect(background).toHaveFocus();
+  expect(background.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }))).toBe(true);
+  expect(cancel).not.toHaveBeenCalled();
 });

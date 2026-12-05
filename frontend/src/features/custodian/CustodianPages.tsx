@@ -142,7 +142,7 @@ export function RequestsPage({integrated, task, filter, setFilter, busy, loading
                   {item.status === 'PENDING' && (
                     <div className="custodian-actions">
                       {confirming ? (
-                        <CheckoutDialog label={`Confirm checkout of ${item.asset.assetCode}`} onCancel={() => { if (!busy) { restoreFocus.current = item.id; setConfirmId(null); } }}>
+                        <CheckoutDialog visible={!integrated || task === 'requests'} label={`Confirm checkout of ${item.asset.assetCode}`} onCancel={() => { if (!busy) { restoreFocus.current = item.id; setConfirmId(null); } }}>
                           <p className="custodian-confirm-text">
                             Confirm checkout of {item.asset.assetCode}
                             {' '}to {item.borrower.displayName}?
@@ -255,7 +255,7 @@ export function LoansPage({integrated, task, detailId, loading, loadError, loans
 
                 <div className="custodian-actions" aria-busy={returnId === loan.id}>
                   {confirmReturnId === loan.id ? (
-                    <CheckoutDialog busy={busy} label={`Confirm return of ${loan.asset.assetCode}`} onCancel={() => { restoreReturnFocus.current = loan.id; setConfirmReturnId(null); }}>
+                    <CheckoutDialog visible={!integrated || task === 'loans'} busy={busy} label={`Confirm return of ${loan.asset.assetCode}`} onCancel={() => { restoreReturnFocus.current = loan.id; setConfirmReturnId(null); }}>
                       <p>Confirm return of {loan.asset.assetCode} ({loan.asset.modelName}) from {loan.borrower.displayName}, checked out {formatBangkok(loan.checkedOutAt)} Bangkok time?</p>
                       <button type="button" className="custodian-primary" ref={confirmReturnButton}
                         disabled={busy} onClick={() => void returnLoan(loan.id)}>

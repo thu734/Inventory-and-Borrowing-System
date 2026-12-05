@@ -98,6 +98,11 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
   const loansHeading = useRef<HTMLHeadingElement>(null);
   const restoreReturnFocus = useRef<string | null>(null);
 
+  useEffect(() => {
+    if (integrated && (!active || task !== 'requests')) setConfirmId(null);
+    if (integrated && (!active || task !== 'loans') && !returnInFlight.current) setConfirmReturnId(null);
+  }, [active, integrated, task]);
+
   useEffect(() => { if (active && returnError) returnAlert.current?.focus(); }, [returnError]);
   useEffect(() => { if (active && (!integrated || task === 'loans') && returnSuccess) loansHeading.current?.focus(); }, [returnSuccess]);
 

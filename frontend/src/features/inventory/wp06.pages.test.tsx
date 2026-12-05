@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { InventoryAdministration } from './InventoryAdministration';
 
@@ -64,4 +64,49 @@ it('preserves an unsaved Model edit across page navigation', async () => {
   view.rerender(<InventoryAdministration active page={{ kind: 'models' }} />);
   view.rerender(<InventoryAdministration active page={{ kind: 'model-edit', id: model.id }} />);
   expect(within(await screen.findByRole('form', { name: 'Edit Model' })).getByLabelText('Category')).toHaveValue('Draft category');
+});
+
+it.each(['model', 'asset'] as const)('retains each %s draft when editing another record and leaving Inventory', async kind => {
+  const secondModel = { ...model, id: 'model-2', name: 'Tripod' };
+  const secondAsset = { ...asset, id: 'asset-2', assetCode: 'CAM-2' };
+  api.request.mockImplementation(async (path: string) => ({ items: path === '/equipment-models' ? [model, secondModel] : [asset, secondAsset] }));
+  const first = kind === 'model' ? model.id : asset.id;
+  const second = kind === 'model' ? secondModel.id : secondAsset.id;
+  const formName = kind === 'model' ? 'Edit Model' : 'Edit Asset';
+  const label = kind === 'model' ? 'Category' : 'Serviceability';
+  const firstValue = kind === 'model' ? 'Draft category' : 'MAINTENANCE';
+  const secondValue = kind === 'model' ? 'Second draft' : 'RETIRED';
+  const view = render(<InventoryAdministration active page={{ kind: `${kind}-edit`, id: first }} />);
+  fireEvent.change(within(await screen.findByRole('form', { name: formName })).getByLabelText(label), { target: { value: firstValue } });
+  view.rerender(<InventoryAdministration active page={{ kind: kind === 'model' ? 'models' : 'assets' }} />);
+  view.rerender(<InventoryAdministration active page={{ kind: `${kind}-edit`, id: second }} />);
+  fireEvent.change(within(await screen.findByRole('form', { name: formName })).getByLabelText(label), { target: { value: secondValue } });
+  view.rerender(<InventoryAdministration active visible={false} />);
+  view.rerender(<InventoryAdministration active page={{ kind: `${kind}-edit`, id: first }} />);
+  expect(within(await screen.findByRole('form', { name: formName })).getByLabelText(label)).toHaveValue(firstValue);
+  view.rerender(<InventoryAdministration active page={{ kind: `${kind}-edit`, id: second }} />);
+  expect(within(await screen.findByRole('form', { name: formName })).getByLabelText(label)).toHaveValue(secondValue);
+  expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(0);
+});
+
+it.each(['task departure', 'another inventory page', 'departure and re-entry'] as const)('does not redirect a delayed save after %s, while retaining success and invalidation', async destination => {
+  let finish!: (value: unknown) => void;
+  api.request.mockImplementation((path: string, options?: { body?: unknown }) => options?.body
+    ? new Promise(resolve => { finish = resolve; })
+    : Promise.resolve({ items: path === '/equipment-models' ? [model] : [asset] }));
+  const navigate = vi.fn(), changed = vi.fn();
+  const view = render(<InventoryAdministration active page={{ kind: 'model-new' }} onNavigate={navigate} onChanged={changed} />);
+  const form = screen.getByRole('form', { name: 'Create Model' });
+  await waitFor(() => expect(within(form).getByRole('button', { name: 'Create Model' })).toBeEnabled());
+  fireEvent.change(within(form).getByLabelText('Model name'), { target: { value: 'Tripod' } });
+  fireEvent.change(within(form).getByLabelText('Category'), { target: { value: 'Media' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Create Model' }));
+  view.rerender(<InventoryAdministration active visible={destination === 'another inventory page'} page={{ kind: 'assets' }} onNavigate={navigate} onChanged={changed} />);
+  if (destination === 'departure and re-entry') view.rerender(<InventoryAdministration active page={{ kind: 'model-new' }} onNavigate={navigate} onChanged={changed} />);
+  await act(async () => finish({}));
+  expect(navigate).not.toHaveBeenCalled();
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Inventory saved.')).toBeInTheDocument();
+  expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(1);
+  expect(api.request.mock.calls.filter(([path, options]) => path === '/assets' && !options?.body)).toHaveLength(2);
 });

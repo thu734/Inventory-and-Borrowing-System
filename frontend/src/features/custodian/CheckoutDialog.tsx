@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-export function CheckoutDialog({ children, label, onCancel, busy = false }: { children: ReactNode; label: string; onCancel: () => void; busy?: boolean }) {
+export function CheckoutDialog({ children, label, onCancel, busy = false, visible = true }: { children: ReactNode; label: string; onCancel: () => void; busy?: boolean; visible?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dialog = root.current;
-    if (!dialog) return;
+    if (!visible || !dialog) return;
     const changed: Element[] = [];
     let child: Element = dialog;
     while (child.parentElement) {
@@ -20,8 +20,9 @@ export function CheckoutDialog({ children, label, onCancel, busy = false }: { ch
     document.addEventListener('focusin', contain);
     document.addEventListener('pointerdown', blockPointer, true);
     return () => { document.removeEventListener('focusin', contain); document.removeEventListener('pointerdown', blockPointer, true); changed.forEach(element => element.removeAttribute('inert')); };
-  }, []);
-  useEffect(() => { if (busy) root.current?.focus(); }, [busy]);
+  }, [visible]);
+  useEffect(() => { if (visible && busy) root.current?.focus(); }, [busy, visible]);
+  if (!visible) return null;
   return <div role="dialog" aria-modal="true" aria-label={label} aria-busy={busy} tabIndex={-1} ref={root} className="custodian-confirm-dialog" onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); if (!busy) onCancel(); }
     if (event.key === 'Tab') {
