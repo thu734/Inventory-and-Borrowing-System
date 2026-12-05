@@ -7,6 +7,7 @@ import { EquipmentDetailPage } from '../features/catalog/EquipmentDetailPage';
 import { CustodianWorkspace } from '../features/custodian/CustodianWorkspace';
 import { AppHeader } from '../components/AppHeader';
 import { PageHeader } from '../components/PageHeader';
+import { InventoryReport } from '../features/reports/InventoryReport';
 import { Feedback } from '../components/Feedback';
 import { parseRoute, taskNames, type Route } from './routes';
 import { getOperations, setOperationScope, subscribeOperations } from './operations';
@@ -60,11 +61,12 @@ export function App() {
 function TaskShell({ route, role, reconciledRequest }: { route: Route; role: 'BORROWER' | 'CUSTODIAN'; reconciledRequest: { id: string; asset?: { id: string }; status?: string } | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [catalogVersion, setCatalogVersion] = useState(0);
-  const [visited, setVisited] = useState({ equipment: false, borrower: false, custodian: false });
+  const [visited, setVisited] = useState({ equipment: false, borrower: false, custodian: false, reports: false });
   const forbidden = route.state === 'page' && route.role && route.role !== role;
   const valid = route.state === 'page' && !forbidden;
   const equipment = valid && route.task === 'equipment' && !route.request && !route.id;
   const equipmentDetail = valid && route.task === 'equipment' && !route.request && !!route.id;
+  const reports = valid && role === 'CUSTODIAN' && route.task === 'reports';
   const borrower = valid && role === 'BORROWER' && (!!route.request || ['my-requests', 'my-loans', 'history'].includes(route.task ?? ''));
   const custodian = valid && role === 'CUSTODIAN' && ['requests', 'loans', 'inventory', 'history'].includes(route.task ?? '');
   const title = forbidden ? 'Forbidden' : route.state === 'not-found' ? 'Not found' : route.task === 'reports' ? 'Reports' : route.request ? 'Request selected Asset' : route.task === 'equipment' ? (route.id ? 'Equipment details' : 'Equipment') : route.id && route.task === 'my-requests' ? 'Request detail' : route.id && route.task === 'my-loans' ? 'Active Loan detail' : taskNames[route.task ?? 'equipment'];
@@ -76,12 +78,12 @@ function TaskShell({ route, role, reconciledRequest }: { route: Route; role: 'BO
     const focused = document.activeElement;
     if (!(focused instanceof HTMLElement && focused.dataset.operationFocus === 'true')) heading.current?.focus();
   }, [route.path, route.state, title]);
-  useEffect(() => { setVisited(previous => ({ equipment: previous.equipment || equipment, borrower: previous.borrower || borrower, custodian: previous.custodian || custodian })); }, [equipment, borrower, custodian]);
+  useEffect(() => { setVisited(previous => ({ equipment: previous.equipment || equipment, borrower: previous.borrower || borrower, custodian: previous.custodian || custodian, reports: previous.reports || reports })); }, [equipment, borrower, custodian, reports]);
   const changed = () => setCatalogVersion(version => version + 1);
   return <><PageHeader title={title} ref={heading} />
     {forbidden ? <Feedback title="Access restricted" error><p>This task is not available for your role.</p><a href="#/equipment">Back to Equipment</a></Feedback>
-      : route.state === 'not-found' ? <Feedback title="Invalid link" error><p>This page does not exist. Check the link or return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback>
-      : route.task === 'reports' ? <Feedback title="Reports unavailable"><p>The reporting page is not available yet. Please return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback> : null}
+      : route.state === 'not-found' ? <Feedback title="Invalid link" error><p>This page does not exist. Check the link or return to Equipment.</p><a href="#/equipment">Back to Equipment</a></Feedback> : null}
+    {(reports || visited.reports) && <div hidden={!reports} className="bb-task-panel"><InventoryReport active={reports} refreshVersion={catalogVersion} /></div>}
     {(equipment || visited.equipment) && <div hidden={!equipment} className="bb-task-panel wp05-page-surface"><EquipmentCatalog canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} active={equipment} routed /></div>}
     {equipmentDetail && route.id && <div className="wp05-page-surface"><EquipmentDetailPage id={route.id} canBorrow={role === 'BORROWER'} refreshVersion={catalogVersion} /></div>}
     {(borrower || visited.borrower) && <div hidden={!borrower} className="bb-task-panel wp05-page-surface"><BorrowerWorkspace route={route} active={borrower} reconciledRequest={reconciledRequest} /></div>}

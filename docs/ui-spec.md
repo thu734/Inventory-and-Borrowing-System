@@ -42,9 +42,9 @@ Header: brand link to Equipment; role-specific main links; user's actual `displa
 | Role | Exact navigation |
 |---|---|
 | Borrower | Equipment · My Requests · My Loans · History |
-| Custodian | Equipment · Requests · Loans · Inventory · History |
+| Custodian | Equipment · Requests · Loans · Inventory · History · Reports |
 
-Omit Reports from navigation until Issue #108 implements F-10. Direct entry before then shows an unavailable state without fabricated metrics.
+Reports is a Custodian-only navigation task at `#/reports`, backed by the existing F-10 API. Borrower direct entry is Forbidden and issues no report read.
 
 Use real links and one centralized hash parser/route table. This is URL-based task navigation, not scrolling anchors. No additional router dependency is proposed. Validate route UUIDs, decode safely, and show a useful invalid-link/not-found state rather than request malformed API paths. Unknown routes produce Not found; valid routes for the other role produce Forbidden. Backend authorization remains mandatory regardless of the route guard.
 
@@ -62,7 +62,7 @@ Use real links and one centralized hash parser/route table. This is URL-based ta
 | `#/inventory/assets/new`, `#/inventory/assets/:id/edit` | Custodian / dedicated form pages (Issue #107) | Existing writes |
 | `#/inventory/models/new`, `#/inventory/models/:id/edit` | Custodian / dedicated form pages (Issue #107) | Existing Model collection and writes |
 | `#/history` | Both / role-specific completed list | `#history` |
-| `#/reports` | Custodian / summary | Unavailable until F-10 is implemented |
+| `#/reports` | Custodian / summary | Existing read-only summary API |
 
 Inventory now uses separate Assets and Models lists and dedicated create/edit routes. One mounted session-scoped workspace retains unsaved edit drafts by Asset or Model UUID across internal navigation.
 
@@ -128,7 +128,7 @@ Reference: `desktop/05-borrower-history.png`, `15-custodian-history.png`, `mobil
 
 ### S-11 Reports
 
-Reference: `desktop/16-reports.png`, `mobile/13-reports.png`, `14-navigation.png`. Custodian only; future GET `/custodian/reports/inventory`. Four prominent read-only values (total Assets, available Assets, active Loans, overdue Loans) and category/serviceability summary tables reproduce the Option E hierarchy. Use `totalAssets`, `availableAssets`, `activeLoans`, `overdueLoans`, `byCategory[{category,count}]`, `byServiceability{SERVICEABLE,MAINTENANCE,RETIRED}`. Cards are display of those existing report values, not a dashboard/new metrics contract; record this presentation clarification in F-10 review.
+Reference: `desktop/16-reports.png`, `mobile/13-reports.png`, `14-navigation.png`. Custodian only; GET `/custodian/reports/inventory`. Four prominent read-only values (total Assets, available Assets, active Loans, overdue Loans) and category/serviceability summary tables reproduce the Option E hierarchy. Use `totalAssets`, `availableAssets`, `activeLoans`, `overdueLoans`, `byCategory[{category,count}]`, `byServiceability{SERVICEABLE,MAINTENANCE,RETIRED}`. Cards are display of those existing report values, not a dashboard/new metrics contract; record this presentation clarification in F-10 review.
 
 Remove preview warning and simulated snapshot timestamp. The contract returns no snapshot timestamp: optional **Retrieved at ... Bangkok time** is a clearly labeled client receipt time, never server snapshot time. Do not calculate totals from separately fetched catalog/Loan lists. Empty response shows zeros and No categories; include all zero serviceability counts. Refresh retries a read. No date filter, export, trends or drill-down. FR-12; AC-F10-01–06; BR-11.
 
@@ -178,7 +178,7 @@ Keyboard: visible focus on every interactive control, logical Tab order, no focu
 
 | ID | Expected behavior |
 |---|---|
-| UI-01 | Navigation matches section 2, shows one task context at a time, separates Custodian Requests and Loans, and omits Reports until F-10 exists. No preview or reset controls appear. |
+| UI-01 | Navigation matches section 2, shows one task context at a time, separates Custodian Requests and Loans, and includes Reports only for Custodians. No preview or reset controls appear. |
 | UI-02 | Canonical and supported legacy links, direct entry, reload, Back/Forward and skip-to-content preserve identity and never grant access to another role's task. |
 | UI-03 | Labeled catalog filters apply the existing query semantics, remain usable at supported widths and retain their applied state when returning to the catalog. |
 | UI-04 | Viewing an Asset loads its selected UUID, presents only supported fields and exposes only the permitted action. |
@@ -189,6 +189,6 @@ Keyboard: visible focus on every interactive control, logical Tab order, no focu
 | UI-09 | History presents all required fields and actors, including the defined fallback when return attribution is absent. |
 | UI-10 | Forms provide labeled controls, visible validation, consistent states and preserve user-entered descriptions and drafts where navigation does not submit them. |
 | UI-11 | At 360px and 1280px, primary actions remain visible and the page has no horizontal overflow. Keyboard navigation, focus, menus and dialogs remain usable; 768px supplements responsive checks. |
-| UI-12 | When F-10 exists, Reports use only authoritative fields and represent empty, zero, failure and retry states without fabricated metrics or timestamps. |
+| UI-12 | Reports use only authoritative fields and represent empty, zero, failure and retry states without fabricated metrics or timestamps. |
 
 Visual acceptance compares the relevant Option E reference at the same viewport and comparable content state. Review hierarchy, controls, density, navigation, forms, data readability, focus and visible states; adapt content to authoritative API data rather than copying mockup values. Pixel snapshots, if used, cover only stable representative states and do not replace behavioral or accessibility checks.
