@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { mkdir } from 'node:fs/promises';
-import { assertReport, assertReportLayout, withReportReadHeld, longModelName, longAssetCode, longReportCategory } from './reports.assertions.mjs';
+import { assertReport, assertReportLayout, withReportReadHeld, assertPendingAssetReportRefresh, longModelName, longAssetCode, longReportCategory } from './reports.assertions.mjs';
 
 const origin = 'http://127.0.0.1:5173';
 // Shared navigation works at desktop and collapsed-menu widths.
@@ -790,9 +790,9 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         await c.page.getByRole('button', { name: 'Edit Asset B12-REPORT-ASSET', exact: true }).click();
         const editAsset = c.page.getByRole('form', { name: 'Edit Asset', exact: true });
         await editAsset.getByLabel('Serviceability', { exact: true }).selectOption('MAINTENANCE');
-        await editAsset.getByRole('button', { name: 'Save Asset', exact: true }).click();
-        await expect(editAsset).toHaveCount(0);
-        await verifyReport();
+        await verifyOwners();
+        await assertPendingAssetReportRefresh(c.page, asset.id,
+          () => selectTask(c.page, 'Reports'), () => reportOracle(db));
         // Fault only the GET; authentication and the restored response remain real.
         await c.page.route('**/api/v1/custodian/reports/inventory', route => route.fulfill({ status: 503, json: { error: { message: 'Report unavailable' } } }), { times: 1 });
         await c.page.getByRole('button', { name: 'Refresh Reports', exact: true }).click();

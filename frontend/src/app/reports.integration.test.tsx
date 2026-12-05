@@ -44,7 +44,7 @@ it('invalidates the active report when a mounted background write completes with
   fetcher.mockImplementation(async input => reply(String(input).endsWith('/reports/inventory') ? { ...zero, totalAssets: 1 } : { items: [] }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmed checkout', hidden: true }));
   await waitFor(() => expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/reports/inventory'))).toHaveLength(before + 1));
-  expect(document.querySelector('[data-report-value="totalAssets"]')).toHaveTextContent('1');
+  await waitFor(() => expect(document.querySelector('[data-report-value="totalAssets"]')?.textContent).toBe('1'));
   expect(window.location.hash).toBe('#/reports');
 });
 it('returns to login after an expired report session without retaining protected totals', async () => {

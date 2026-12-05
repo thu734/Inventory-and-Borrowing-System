@@ -87,3 +87,15 @@ it.each([401, 403])('clears protected data and handles HTTP %s', async status =>
   expect(api.retry).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
   if (status === 403) expect(screen.getByRole('alert')).toHaveTextContent('Access restricted');
 });
+
+it('ignores an older active report response after confirmed-write invalidation', async () => {
+  let old!: (value: InventorySummary) => void;
+  api.request.mockImplementationOnce(() => new Promise(resolve => { old = resolve; }));
+  const view = render(<InventoryReport active />);
+  view.rerender(<InventoryReport active refreshVersion={1} />);
+  await screen.findByRole('table', { name: 'Assets by category' });
+  expect(document.querySelector('[data-report-value="totalAssets"]')?.textContent).toBe('7');
+  await act(async () => old(zero));
+  expect(document.querySelector('[data-report-value="totalAssets"]')?.textContent).toBe('7');
+  expect(api.request).toHaveBeenCalledTimes(2);
+});
