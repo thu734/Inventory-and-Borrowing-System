@@ -1,5 +1,7 @@
 # BorrowBase — Feature Inventory
 
+WP-08 current-candidate note: the F-10 reporting API exists, but the Reports UI is not integrated. The [per-AC inventory](sprints/sprint-3/evidence/wp08-per-ac-inventory.md) separates named automated evidence from incomplete final acceptance; historical rows retain their original context.
+
 This inventory covers the whole product in the [local revised SRS](srs.md) and preserves the allocation in the [Three-Sprint Plan](sprints/plan.md). It is a requirements-baseline review draft, not approval of every local SRS decision or acceptance of the release. “Both” means Borrower and Custodian. SYS-01/SYS-02 are supporting engineering responsibilities; later-sprint ownership remains proposed.
 
 ## Product features and dependencies

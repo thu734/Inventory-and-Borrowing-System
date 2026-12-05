@@ -1,5 +1,7 @@
 # BorrowBase System-Level Software Design Specification
 
+WP-08 current-candidate note: the Reports route displays an unavailable state even though the reporting API exists. See [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md) for integrated-source verification and pending UI/acceptance work; this does not change approved design requirements.
+
 > **Q-02 Final Decision — 12 November 2026**
 >
 > Confirmed by Member 2, the F-04 feature owner.

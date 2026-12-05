@@ -1,5 +1,46 @@
 # BorrowBase — Requirements Traceability
 
+## WP-08 current-candidate reconciliation — 5 December 2026
+
+The following supplements, rather than rewrites, the dated historical rows below. The tested application SHA is `0a001c9f5ade911ace35a277eccaf4e6c52a9360`; WP-07 `4be3433895ff06bc6bea532ec726641d1f5c5055` is committed on its branch but not integrated. `backend/tests` and `frontend/src` paths below refer to passing local suites recorded in [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md). PASS means the named automated scope passed; INCOMPLETE identifies remaining acceptance work, not a failure of that scope. Human/deployed acceptance remains separate.
+
+| V | Current local evidence / remaining acceptance | Final status |
+|---|---|---|
+| V-01 | `auth.api.test.ts`, `auth.postgres.test.ts`, B-01; deployed and independent review pending | INCOMPLETE |
+| V-02 | `f02.api.test.ts`, `f02.postgres.test.ts`, B-03; final human accessibility pending | INCOMPLETE |
+| V-03 | `f03.postgres.test.ts`, `f04.postgres.test.ts`, B-04; independent UAT pending | INCOMPLETE |
+| V-04 | `f03.postgres.test.ts`, B-04/06; final deployed restart and UAT pending | INCOMPLETE |
+| V-05 | `f04.api.test.ts`, `f04.postgres.test.ts`, B-02/05; independent UAT pending | INCOMPLETE |
+| V-06 | `f04.postgres.test.ts`, B-05; final synchronized competing checkout criterion tracked V-27 | INCOMPLETE |
+| V-07 | `f05.postgres.test.ts`, B-07; actual deployed return/retest pending | INCOMPLETE |
+| V-08 | `f06.checkout.postgres.test.ts`, `f06.loans.postgres.test.ts`, F-06 migration tests; complete upgrade test is on WP-07 branch | INCOMPLETE |
+| V-09 | `f07.postgres.test.ts`, B-08; independent UAT pending | INCOMPLETE |
+| V-10 | `f08.search.api.test.ts`, `f02.postgres.test.ts`, B-03; final manual review pending | INCOMPLETE |
+| V-11 | `f06.loans.postgres.test.ts`, `f09.history.ui.test.tsx`, B-09; actual restart coverage is on WP-07 branch | INCOMPLETE |
+| V-12 | `f10.postgres.test.ts`, `f10.fault.postgres.test.ts` pass API scope; Reports page absent | INCOMPLETE |
+| V-13 | `f07.postgres.test.ts`, `foundation.test.ts`; independent UAT pending | INCOMPLETE |
+| V-14 | `f02.postgres.test.ts`, `f04.postgres.test.ts`, `f05.postgres.test.ts`; final UAT pending | INCOMPLETE |
+| V-15 | `f03.postgres.test.ts`, `f04.postgres.test.ts`; final UAT pending | INCOMPLETE |
+| V-16 | F-04 parallel/rollback tests pass; independent two-checkout lock-wait proof is on WP-07 branch | INCOMPLETE |
+| V-17 | `f04.postgres.test.ts`, B-05; independent UAT pending | INCOMPLETE |
+| V-18 | auth, borrowing, custody, inventory and reporting PostgreSQL/API suites cover role/owner samples; final deployed matrix pending | INCOMPLETE |
+| V-19 | `f05.postgres.test.ts` covers repeat, concurrency and serviceability; independent retest pending | INCOMPLETE |
+| V-20 | `f06.checkout.postgres.test.ts`, `f06.loans.postgres.test.ts`, `unit/f06.overdue.test.ts`; final UAT pending | INCOMPLETE |
+| V-21 | `f07.postgres.test.ts`, `foundation.test.ts` cover references and restrictions; deployed data preservation pending | INCOMPLETE |
+| V-22 | `f04.postgres.test.ts`, `f05.postgres.test.ts`, B-05/07; final UAT pending | INCOMPLETE |
+| V-23 | `f10.postgres.test.ts` verifies report aggregates and snapshot; reporting UI absent | INCOMPLETE |
+| V-24 | auth/feature API and PostgreSQL suites check role and owner denial; final deployed matrix pending | INCOMPLETE |
+| V-25 | `auth.api.test.ts`, `auth.postgres.test.ts`, `unit/credentials.test.ts`; deployed Secure-cookie, HTTPS and logs pending | INCOMPLETE |
+| V-26 | foundation/seed and isolated Compose synthetic restart/recreation pass; complete five-migration preservation test is on WP-07 branch; deployed durability pending | INCOMPLETE |
+| V-27 | Existing parallel/rollback and forced cancel/checkout cases pass; two-checkout observed lock waits are on WP-07 branch | INCOMPLETE |
+| V-28 | `f10.postgres.test.ts` report-only local p95 19.3627 ms; four-endpoint test is on WP-07 branch | INCOMPLETE |
+| V-29 | B-11 automated widths 360/768/1280; named human keyboard, visual and screen-reader checks pending | INCOMPLETE |
+| V-30 | Independent local image/Compose build and readiness pass; release CI, deployment and persistence are not executed | INCOMPLETE |
+| V-31 | API/PG error/rollback tests and B-10 pass tested cases; final integrated reporting/recovery acceptance pending | INCOMPLETE |
+| V-32 | Independent `0a001c9` checkout installation, tests and build pass; repeat on final integrated release SHA | INCOMPLETE |
+
+The submitted Deliverable 2 PDF containing D.4.5 was not located in this workspace. `docs/sprints/sprint-3/gate-2-contract.md` explicitly records that source as missing. Repository SRS/contracts and historical evidence provide partial reconciliation but cannot establish the original submitted D.4.5 results; request the submitted source before claiming full reconciliation. Preserve the existing historical report-only p95 of 20.3616 ms separately from the later 19.3627 ms candidate run.
+
 This review draft maps the complete [local revised SRS](srs.md) to the [feature inventory](features.md), the [Three-Sprint Plan](sprints/plan.md) and actual verification evidence. It preserves FR/BR/NFR IDs, F-01–F-10, SYS-01/SYS-02 and verification references V-01–V-32. A local SRS edit, implemented behavior and team approval are separate facts; unresolved approval conflicts are identified below.
 
 ## Current candidate audit — 29 November 2026
