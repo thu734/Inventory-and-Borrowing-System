@@ -223,6 +223,38 @@ describe('F-04 real PostgreSQL checkout integration', () => {
     auth.agent.post(`/api/v1/me/borrow-requests/${id}/cancel`)
       .set('Origin', origin).set('X-CSRF-Token', auth.csrf).send({});
 
+  it.each(['anonymous', 'borrower', 'inactive', 'invalid', 'revoked'] as const)(
+    'TEST-F04-12 denies %s checkout without disclosure or domain writes', async state => {
+      const asset = await createAsset(`AUTH-${state}`);
+      const pending = await createRequest(asset.id);
+      const auth = state === 'borrower' ? await login('borrower-a')
+        : state === 'inactive' || state === 'revoked' ? await login('custodian') : null;
+      if (state === 'inactive') await db.user.update({ where: { id: ids.custodian }, data: { isActive: false } });
+      if (state === 'revoked') await db.session.updateMany({ where: { userId: ids.custodian, revokedAt: null }, data: { revokedAt: new Date() } });
+      try {
+        const beforeRequest = await db.borrowRequest.findUniqueOrThrow({ where: { id: pending.id } });
+        const beforeAsset = await db.asset.findUniqueOrThrow({ where: { id: asset.id } });
+        const beforeLoans = await db.loan.findMany({ where: { assetId: asset.id } });
+        const agent = auth?.agent ?? request.agent(app);
+        const operation = agent.post(`/api/v1/custodian/borrow-requests/${pending.id}/checkout`)
+          .set('Origin', origin).set('X-CSRF-Token', auth?.csrf ?? 'invalid').send({});
+        if (state === 'invalid') operation.set('Cookie', 'cpe_session=invalid-session-token');
+        const response = await operation;
+        expect(response.status).toBe(state === 'borrower' ? 403 : 401);
+        expect(response.body.data).toBeUndefined();
+        expect(JSON.stringify(response.body)).not.toContain(pending.id);
+        expect(await db.borrowRequest.findUniqueOrThrow({ where: { id: pending.id } })).toEqual(beforeRequest);
+        expect(await db.asset.findUniqueOrThrow({ where: { id: asset.id } })).toEqual(beforeAsset);
+        expect(await db.loan.findMany({ where: { assetId: asset.id } })).toEqual(beforeLoans);
+      } finally {
+        if (state === 'inactive') await db.user.update({ where: { id: ids.custodian }, data: { isActive: true } });
+      }
+      const control = await login('custodian');
+      expect((await checkout(control.agent, control.csrf, pending.id)).status).toBe(201);
+      expect(await db.loan.count({ where: { borrowRequestId: pending.id } })).toBe(1);
+    }
+  );
+
   it('TEST-F03-10/13/15 persists owner cancellation and history without changing the Asset or creating a Loan', async () => {
     const asset = await createAsset('CANCEL-HISTORY');
     const pending = await createRequest(asset.id);
