@@ -37,4 +37,4 @@ export function parseRoute(hash: string): Route {
   return { path, task, id: task === 'inventory' ? undefined : id, request: !!match[3], state: 'page', role };
 }
 export const taskNames: Record<Task, string> = { equipment: 'Equipment', 'my-requests': 'My Requests', 'my-loans': 'My Loans', requests: 'Requests', loans: 'Loans', inventory: 'Inventory', history: 'History', reports: 'Reports' };
-export const roleTasks: Record<Role, Task[]> = { BORROWER: ['equipment', 'my-requests', 'my-loans', 'history'], CUSTODIAN: ['equipment', 'requests', 'loans', 'inventory', 'history'] };
+export const roleTasks: Record<Role, Task[]> = { BORROWER: ['equipment', 'my-requests', 'my-loans', 'history'], CUSTODIAN: ['equipment', 'requests', 'loans', 'inventory', 'history', 'reports'] };
