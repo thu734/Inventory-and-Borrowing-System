@@ -3,9 +3,11 @@ import { createServer } from 'node:http';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/modules/auth/credentials.ts';
+import { deriveLoanStatus } from '../src/modules/custodian/custodian.rules.ts';
 
 const url = new URL(process.env.DATABASE_URL ?? 'postgresql://localhost/unsafe');
 if (process.env.SYS01_TEST_DATABASE !== 'true' || !['localhost', '127.0.0.1'].includes(url.hostname)
@@ -19,6 +21,8 @@ const suffix = randomUUID();
 let modelIds: string[] = [];
 let assetIds: string[] = [];
 let users: Record<string, { id: string; email: string }> = {};
+let oracle: { catalog: unknown; borrowerA: unknown; borrowerB: unknown; custodian: unknown; report: unknown };
+const matches = (body: unknown, expected: unknown) => isDeepStrictEqual(body, { data: expected });
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 async function port() {
@@ -88,22 +92,48 @@ beforeAll(async () => {
     serviceability: index < 80 ? 'SERVICEABLE' : index < 90 ? 'MAINTENANCE' : 'RETIRED'
   })) });
   assetIds = assets.map(asset => asset.id);
-  const checkedOutAt = new Date('2026-01-01T00:00:00.000Z');
-  const duePast = new Date('2026-01-08T00:00:00.000Z');
-  const dueFuture = new Date('2099-01-08T00:00:00.000Z');
+  const reference = Date.now();
+  const hour = 60 * 60 * 1000;
+  const checkoutTime = (index: number) => new Date(reference - (index < 10 ? 240 : index < 20 ? 24 : 720) * hour);
   const requests = Array.from({ length: 500 }, (_, index) => ({ id: randomUUID(), assetId: assetIds[index < 20 ? 60 + index : index % 100]!,
     borrowerId: index < 10 ? users.borrowerA!.id : index < 20 ? users.borrowerB!.id : index % 2 ? users.borrowerA!.id : users.borrowerB!.id,
-    status: 'FULFILLED' as const, fulfilledAt: checkedOutAt }));
+    status: 'FULFILLED' as const, fulfilledAt: checkoutTime(index) }));
   await db.borrowRequest.createMany({ data: requests });
   await db.loan.createMany({ data: requests.map((request, index) => ({ borrowRequestId: request.id, assetId: request.assetId, borrowerId: request.borrowerId,
-    checkedOutById: index % 2 ? users.custodianA!.id : users.custodianB!.id, checkedOutAt, dueAt: index < 10 ? duePast : dueFuture,
-    ...(index >= 20 ? { returnedAt: new Date('2026-01-09T00:00:00.000Z'), returnedById: users.custodianA!.id } : {}) })) });
+    checkedOutById: index % 2 ? users.custodianA!.id : users.custodianB!.id, checkedOutAt: checkoutTime(index), dueAt: new Date(checkoutTime(index).getTime() + 168 * hour),
+    ...(index >= 20 ? { returnedAt: new Date(checkoutTime(index).getTime() + 48 * hour), returnedById: users.custodianA!.id } : {}) })) });
   expect(await db.asset.count()).toBe(100);
   expect(await db.loan.count()).toBe(500);
   expect(await db.loan.count({ where: { returnedAt: null } })).toBe(20);
   expect(await db.loan.count({ where: { returnedAt: { not: null } } })).toBe(480);
   expect(await db.loan.count({ where: { returnedAt: null, dueAt: { lt: new Date() } } })).toBe(10);
   expect(new Set((await db.loan.findMany({ where: { returnedAt: null }, select: { assetId: true } })).map(loan => loan.assetId)).size).toBe(20);
+  const persisted = await db.loan.findMany({ include: { asset: { include: { equipmentModel: true } }, borrower: true } });
+  expect(persisted).toHaveLength(500);
+  for (const loan of persisted) {
+    expect(loan.dueAt!.getTime() - loan.checkedOutAt.getTime()).toBe(168 * hour);
+    if (loan.returnedAt) expect(loan.returnedAt.getTime()).toBeGreaterThanOrEqual(loan.checkedOutAt.getTime());
+  }
+  const active = persisted.filter(loan => loan.returnedAt === null).sort((a, b) => b.checkedOutAt.getTime() - a.checkedOutAt.getTime() || b.id.localeCompare(a.id));
+  expect(active.filter(loan => loan.dueAt!.getTime() < reference)).toHaveLength(10);
+  expect(active.every(loan => Math.abs(loan.dueAt!.getTime() - reference) >= 72 * hour)).toBe(true);
+  const boundary = active[0]!.dueAt!;
+  expect(deriveLoanStatus(boundary, null, new Date(boundary.getTime() - 1)).overdue).toBe(false);
+  expect(deriveLoanStatus(boundary, null, boundary).overdue).toBe(false);
+  expect(deriveLoanStatus(boundary, null, new Date(boundary.getTime() + 1)).overdue).toBe(true);
+  const catalogRows = await db.asset.findMany({ include: { equipmentModel: true } });
+  const catalog = catalogRows.map(a => ({ id: a.id, assetCode: a.assetCode, modelName: a.equipmentModel.name, category: a.equipmentModel.category,
+    serviceability: a.serviceability, available: a.serviceability === 'SERVICEABLE' && !active.some(l => l.assetId === a.id) }))
+    .sort((a, b) => a.assetCode.localeCompare(b.assetCode) || a.id.localeCompare(b.id));
+  const borrowedAsset = (loan: typeof active[number]) => ({ id: loan.asset.id, assetCode: loan.asset.assetCode, modelName: loan.asset.equipmentModel.name, category: loan.asset.equipmentModel.category });
+  const borrowed = (loan: typeof active[number]) => ({ id: loan.id, borrowRequestId: loan.borrowRequestId, checkedOutAt: loan.checkedOutAt.toISOString(), dueAt: loan.dueAt!.toISOString(), overdue: loan.dueAt!.getTime() < reference, asset: borrowedAsset(loan) });
+  oracle = {
+    catalog: { items: catalog },
+    borrowerA: { items: active.filter(l => l.borrowerId === users.borrowerA!.id).map(borrowed) },
+    borrowerB: { items: active.filter(l => l.borrowerId === users.borrowerB!.id).map(borrowed) },
+    custodian: { items: active.map(l => ({ ...borrowed(l), borrower: { id: l.borrower.id, displayName: l.borrower.displayName }, asset: catalog.find(a => a.id === l.assetId)! })) },
+    report: { totalAssets: 100, byCategory: ['NFR-05 A', 'NFR-05 B', 'NFR-05 C', 'NFR-05 D'].map(category => ({ category, count: 25 })), byServiceability: { SERVICEABLE: 80, MAINTENANCE: 10, RETIRED: 10 }, availableAssets: 60, activeLoans: 20, overdueLoans: 10 }
+  };
 });
 
 afterAll(async () => {
@@ -115,6 +145,22 @@ afterAll(async () => {
 });
 
 describe('TEST-F10-06 NFR-05 actual HTTP performance', () => {
+  it('rejects foreign, duplicated, wrong-membership, incorrect field and aggregate responses', () => {
+    const a = structuredClone(oracle.borrowerA) as { items: any[] };
+    const b = structuredClone(oracle.borrowerB) as { items: any[] };
+    expect(matches({ data: { items: Array(10).fill(b.items[0]) } }, a)).toBe(false);
+    const duplicate = structuredClone(a); duplicate.items[1] = duplicate.items[0];
+    expect(matches({ data: duplicate }, a)).toBe(false);
+    const foreign = structuredClone(a); foreign.items[0] = b.items[0];
+    expect(matches({ data: foreign }, a)).toBe(false);
+    const overdue = structuredClone(a); overdue.items[0].overdue = !overdue.items[0].overdue;
+    expect(matches({ data: overdue }, a)).toBe(false);
+    const catalog = structuredClone(oracle.catalog) as { items: any[] }; catalog.items[0].available = !catalog.items[0].available;
+    expect(matches({ data: catalog }, oracle.catalog)).toBe(false);
+    const report = structuredClone(oracle.report) as { activeLoans: number }; report.activeLoans++;
+    expect(matches({ data: report }, oracle.report)).toBe(false);
+    expect(matches({ data: a }, oracle.borrowerA)).toBe(true);
+  });
   it('measures the four contract endpoints with two authenticated readers and records every response', async () => {
     const apiPort = await port(); let api: ChildProcess | undefined;
     try {
@@ -126,16 +172,16 @@ describe('TEST-F10-06 NFR-05 actual HTTP performance', () => {
       const custodianA = await login(apiPort, users.custodianA!.email);
       const custodianB = await login(apiPort, users.custodianB!.email);
       const cases = [
-        { name: 'catalog', path: '/api/v1/assets', readers: [borrowerA.cookie, borrowerB.cookie], validate: (body: any) => body.data.items.length === 100 && body.data.items.filter((item: any) => item.available).length === 60 },
-        { name: 'borrower-loans', path: '/api/v1/me/loans', readers: [borrowerA.cookie, borrowerB.cookie], validate: (body: any) => body.data.items.length === 10 && body.data.items.every((item: any) => item.overdue === (item.borrowerId === undefined ? item.dueAt === '2026-01-08T00:00:00.000Z' : true)) },
-        { name: 'custodian-loans', path: '/api/v1/custodian/loans', readers: [custodianA.cookie, custodianB.cookie], validate: (body: any) => body.data.items.length === 20 && body.data.items.filter((item: any) => item.overdue).length === 10 },
-        { name: 'inventory-report', path: '/api/v1/custodian/reports/inventory', readers: [custodianA.cookie, custodianB.cookie], validate: (body: any) => JSON.stringify(body.data) === JSON.stringify({ totalAssets: 100, byCategory: ['NFR-05 A', 'NFR-05 B', 'NFR-05 C', 'NFR-05 D'].map(category => ({ category, count: 25 })), byServiceability: { SERVICEABLE: 80, MAINTENANCE: 10, RETIRED: 10 }, availableAssets: 60, activeLoans: 20, overdueLoans: 10 }) }
+        { name: 'catalog', path: '/api/v1/assets', readers: [borrowerA.cookie, borrowerB.cookie], expected: [oracle.catalog, oracle.catalog] },
+        { name: 'borrower-loans', path: '/api/v1/me/loans', readers: [borrowerA.cookie, borrowerB.cookie], expected: [oracle.borrowerA, oracle.borrowerB] },
+        { name: 'custodian-loans', path: '/api/v1/custodian/loans', readers: [custodianA.cookie, custodianB.cookie], expected: [oracle.custodian, oracle.custodian] },
+        { name: 'inventory-report', path: '/api/v1/custodian/reports/inventory', readers: [custodianA.cookie, custodianB.cookie], expected: [oracle.report, oracle.report] }
       ];
       const evidence: Record<string, { timings: number[]; p95: number; unexpectedErrors: Array<{ status: number }> }> = {};
       for (const current of cases) {
         const call = async (index: number, collect: boolean) => {
           const result = await get(apiPort, current.path, current.readers[index % 2]!);
-          if (result.status !== 200 || !current.validate(result.body)) throw new Error(`${current.name} unexpected result (${result.status}).`);
+          if (result.status !== 200 || !matches(result.body, current.expected[index % 2])) throw new Error(`${current.name} unexpected result (${result.status}).`);
           return collect ? result.elapsed : undefined;
         };
         for (let index = 0; index < 10; index += 2) await Promise.all([call(index, false), call(index + 1, false)]);

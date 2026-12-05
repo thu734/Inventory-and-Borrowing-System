@@ -127,7 +127,7 @@ afterAll(async () => {
   } finally { await db.$disconnect(); }
 });
 
-describe('TEST-F09-06/TEST-F05-09 actual API restart persistence', () => {
+describe('TEST-F09-06/TEST-F05-11 actual API restart persistence', () => {
   it('persists returned history and actor attribution across a terminated and replaced API process', async () => {
     const port = await unusedLoopbackPort();
     const asset = await db.asset.create({ data: { assetCode: `F09-RESTART-${suffix}`, equipmentModelId: modelId } });
@@ -156,6 +156,19 @@ describe('TEST-F09-06/TEST-F05-09 actual API restart persistence', () => {
       const historical = await db.loan.create({ data: { assetId: historicalAsset.id, borrowerId, borrowRequestId: historicalRequest.id, checkedOutById: custodianId,
         checkedOutAt: new Date('2026-01-01T00:00:00.000Z'), dueAt: new Date('2026-01-08T00:00:00.000Z'), returnedAt: new Date('2026-01-09T00:00:00.000Z'), returnedById: null } });
 
+      const activeAsset = await db.asset.create({ data: { assetCode: `F09-ACTIVE-${suffix}`, equipmentModelId: modelId } });
+      assetIds.push(activeAsset.id);
+      const activeRequest = await requestApi(port, '/api/v1/borrow-requests', { method: 'POST', body: { assetId: activeAsset.id }, cookie: borrower.cookie, csrf: borrower.csrf });
+      expect(activeRequest.status).toBe(201);
+      const activeCheckout = await requestApi(port, `/api/v1/custodian/borrow-requests/${activeRequest.body.data.id}/checkout`, { method: 'POST', body: {}, cookie: custodian.cookie, csrf: custodian.csrf });
+      expect(activeCheckout.status).toBe(201);
+      const beforeBorrowerHistory = await requestApi(port, '/api/v1/me/loan-history', { cookie: borrower.cookie });
+      const beforeCustodianHistory = await requestApi(port, '/api/v1/custodian/loan-history', { cookie: custodian.cookie });
+      expect(beforeBorrowerHistory.status).toBe(200);
+      expect(beforeCustodianHistory.status).toBe(200);
+      expect(beforeBorrowerHistory.body.data.items.map((item: { id: string }) => item.id)).toContain(saved.id);
+      expect(beforeCustodianHistory.body.data.items.map((item: { id: string }) => item.id)).toContain(saved.id);
+
       await stopApi(firstApi);
       expect(() => process.kill(initialPid!, 0)).toThrow();
       secondApi = await startApi(port);
@@ -167,6 +180,18 @@ describe('TEST-F09-06/TEST-F05-09 actual API restart persistence', () => {
       const custodianHistory = await requestApi(port, '/api/v1/custodian/loan-history', { cookie: restartedCustodian.cookie });
       expect(borrowerHistory.status).toBe(200);
       expect(custodianHistory.status).toBe(200);
+      expect(borrowerHistory.body.data).toEqual(beforeBorrowerHistory.body.data);
+      expect(custodianHistory.body.data).toEqual(beforeCustodianHistory.body.data);
+      const borrowerActive = await requestApi(port, '/api/v1/me/loans', { cookie: restartedBorrower.cookie });
+      const custodianActive = await requestApi(port, '/api/v1/custodian/loans', { cookie: restartedCustodian.cookie });
+      expect(borrowerActive.status).toBe(200);
+      expect(custodianActive.status).toBe(200);
+      for (const response of [borrowerActive, custodianActive]) {
+        const ids = response.body.data.items.map((item: { id: string }) => item.id);
+        expect(ids).toContain(activeCheckout.body.data.loan.id);
+        expect(ids).not.toContain(saved.id);
+        expect(ids).not.toContain(historical.id);
+      }
       expect(borrowerHistory.body.data.items).toContainEqual(expect.objectContaining({ id: saved.id, borrowRequestId: saved.borrowRequestId,
         checkedOutAt: saved.checkedOutAt.toISOString(), dueAt: saved.dueAt!.toISOString(), returnedAt: saved.returnedAt!.toISOString(),
         checkedOutBy: { id: custodianId, displayName: 'Restart Custodian' }, returnedBy: { id: custodianId, displayName: 'Restart Custodian' } }));

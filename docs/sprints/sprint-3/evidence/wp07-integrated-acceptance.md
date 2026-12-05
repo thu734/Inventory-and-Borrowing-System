@@ -1,5 +1,19 @@
 # WP-07 — integrated regression and final acceptance
 
+## Issue #109 mandatory corrections — 5 December
+
+The earlier four-endpoint results in this document are preliminary: the original response validator did not establish exact records and the fixture did not consistently meet the 168-hour period. Their measurements remain historical, not NFR-05 passes. The WP-03 report-only 20.3616 ms remains separate historical evidence. The old table's `TEST-F05-09` restart label is incorrect: the approved restart mapping is **AC-F05-09 / TEST-F05-11**; TEST-F05-09 is the separate rollback test.
+
+Tested source: `4be3433895ff06bc6bea532ec726641d1f5c5055` plus uncommitted corrections. SHA-256: `backend/tests/nfr05.http.postgres.test.ts` `B2C103A2F444EB3007FDD4D6EC1C48E936397C0FCC3A21493F51EDB45F010A72`; `backend/tests/f09.restart.postgres.test.ts` `BA6BB0D7FE0EC078CA90C9D187E486089BF1C0AA11187D073B708FAF522442C3`.
+
+- The negative-validator test passed: repeated foreign Loans, duplicate owned Loans, wrong membership, incorrect availability/overdue and report aggregates are rejected. Every HTTP response is compared to ordered persisted DTO expectations for its actual reader.
+- All 500 Loans satisfy exactly 168 hours and valid return timestamps. The owned fixture verifies 100 Assets, 500 Loans, 20 active on distinct Assets, 10 overdue and 480 returned; active due instants are at least 72 hours from the reference. Strict pre/equal/post overdue assertions pass.
+- The actual API restart test compares both role histories before/after and requires both active collections to contain a real active control while excluding the returned Loan IDs, including the historical-null record. HTTP requests use fresh connections; owned PIDs changed from 9596 to 8112.
+- Corrected p95 ms: catalog **16.3657**, Borrower Loans **9.6114**, Custodian Loans **13.0768**, report **21.8368**. Each endpoint used 10 warm-ups, 100 measured responses, exact expected data and zero unexpected errors. Individual timings are in ignored `.playwright-private/nfr05-http-performance.json`. This is local WP-07 evidence, not final integrated acceptance.
+- Focused guarded runs: `BORROWBASE_TEST_SUITE=nfr05` 2/2 and `f09` 1/1. Full `npm run test:postgres` 191/191; backend unit/API/runtime 106/106; frontend 226/226; typecheck/build passed. No-artifact browser B-01–B-11 passed. Targeted containers `725aabd4d17c`, `2204359a04bd`, full-run containers `a542bf8a391d`, `583811b61e52`, and browser container `90a0b1448353` were removed; browser API/Vite children exited. Windows, Node 24.14.0, pinned PostgreSQL 16.
+
+Issue #108 is the separate Reporting UI dependency. B-12, report invalidation and final integrated acceptance remain incomplete pending its reviewed integration and final-candidate verification.
+
 ## Candidate and environment
 
 - Worktree/branch: `borrowbase-sprint3-wp07` / `test/s3-wp07-integrated-acceptance`.
@@ -13,22 +27,22 @@
 | Requirement / test | Final-candidate status | Evidence |
 |---|---|---|
 | TEST-REG-01; TEST-F04-06; NFR-04 controlled two-checkout contention | PASS | `backend/tests/f04.postgres.test.ts` creates two independent Prisma/app clients and a third lock-holder transaction. It observes two distinct PostgreSQL `pg_stat_activity` Asset lock waiters before release, then proves 201/409, one Loan, exactly one FULFILLED request and an untouched PENDING loser. |
-| TEST-F09-06; TEST-F05-09 actual restart persistence | PASS | `backend/tests/f09.restart.postgres.test.ts` creates request/checkout/return through an actual API child process, verifies its owned PID is gone, starts a different PID against the same database and reads the returned record under Borrower and Custodian sessions. It also retains a historical `returnedBy: null` record. |
+| TEST-F09-06; TEST-F05-11 actual restart persistence | PASS | `backend/tests/f09.restart.postgres.test.ts` creates request/checkout/return through an actual API child process, verifies its owned PID is gone, starts a different PID against the same database and reads the returned record under Borrower and Custodian sessions. It also retains a historical `returnedBy: null` record. |
 | TEST-F10-06; NFR-05 | PASS | `backend/tests/nfr05.http.postgres.test.ts` measures actual HTTP/JSON calls with two authenticated readers, 10 warm-ups and 100 samples per endpoint against 100 Assets / 500 Loans / 20 active / 10 overdue / 480 returned. Exact timings are private in `.playwright-private/nfr05-http-performance.json`. |
 | Foundation, seed preservation and F-06 migration/writer cutover | PASS (existing coverage) | The five foundation assertions and twelve seed-preservation assertions were re-run in fresh owned databases; `prisma/tests/f06-migration.test.cjs` and `prisma/tests/f06-rollout.test.cjs` remain retained by `scripts/test-postgres.mjs`. No additional migration was introduced by WP-07. |
 | B-01–B-12, L-01–L-05 and named manual NFR-06 visual checks | INCOMPLETE | Browser/manual acceptance has not been claimed. The task forbids manufacturing screenshots/traces; browser integration/manual review remains a release dependency. |
 | Independent clean-checkout/Docker reproduction | INCOMPLETE | The isolated worktree was installed with `npm ci`, Prisma generated, and guarded Docker/PostgreSQL tests executed. A separately cloned clean checkout plus compose reproduction has not yet been executed. |
 
-## NFR-05 result
+## Historical preliminary NFR-05 result
 
-All 400 measured requests returned the required result with zero unexpected errors; nearest-rank p95 (observation 95 of 100) was within the 1,000 ms limit.
+The run reported zero errors and the p95 values below. Its validator did not establish full record correctness and its fixture did not consistently satisfy 168 hours; these values are preliminary historical measurements, not a valid NFR-05 pass.
 
 | Endpoint | p95 (ms) | Result |
 |---|---:|---|
-| `GET /api/v1/assets` | 12.5910 | PASS |
-| `GET /api/v1/me/loans` | 10.0394 | PASS |
-| `GET /api/v1/custodian/loans` | 12.0312 | PASS |
-| `GET /api/v1/custodian/reports/inventory` | 24.0062 | PASS |
+| `GET /api/v1/assets` | 12.5910 | PRELIMINARY |
+| `GET /api/v1/me/loans` | 10.0394 | PRELIMINARY |
+| `GET /api/v1/custodian/loans` | 12.0312 | PRELIMINARY |
+| `GET /api/v1/custodian/reports/inventory` | 24.0062 | PRELIMINARY |
 
 The earlier WP-03 report-only local p95 (`20.3616 ms`) remains historical evidence; it is not overwritten or represented as this integrated four-endpoint run.
 
