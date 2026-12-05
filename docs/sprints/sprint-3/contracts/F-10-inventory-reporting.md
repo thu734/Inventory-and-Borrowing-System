@@ -1,8 +1,10 @@
 # F-10 — Inventory Reporting
 
+Synchronization note: PR #116 (Issue #108), including reporting UI and active invalidation/stale-response tests, merged into staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`. Its six PR checks passed on `e10ea02d9d200e7fc2459459b388de57058cdb7d`; combined WP-07 CI and human acceptance remain pending. Historical status below is retained.
+
 Status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 confirmed reporting scope; the concrete interface and performance target below are new selections. Not implemented; tests not executed. Current candidate audit on 29 November 2026 found no F-10 route, store/query, UI, test or performance harness.**
 
-Current Issue #108 update: the API is integrated via PR #103, with existing snapshot, C-collation, authorization and Option B regression. The Reports task now presents the four contracted totals and category/serviceability tables using shared Option E shell components. This current-status note supersedes the historical implementation status above; it does not claim full integrated acceptance. TEST-F10-05 maps to `frontend/src/features/reports/reports.ui.test.tsx` and `frontend/src/app/reports.integration.test.tsx`; B-12 and the Reports portion of B-11/L-05 map to `scripts/e2e/baseline.mjs` and `reports.assertions.mjs`. Local intercepted Chromium checks establish presentation behavior only; real-stack CI and remaining manual acceptance must be recorded separately.
+Current Issue #108 update: the API is integrated via PR #103, with existing snapshot, C-collation, authorization and Option B regression. The Reports task now presents the four contracted totals and category/serviceability tables using shared Option E shell components. This current-status note supersedes the historical implementation status above; it does not claim full integrated acceptance. TEST-F10-05 maps to `frontend/src/features/reports/reports.ui.test.tsx` and `frontend/src/app/reports.integration.test.tsx`; B-12 and the Reports portion of B-11/L-05 map to `scripts/e2e/baseline.mjs` and `reports.assertions.mjs`. PR #116's real-stack CI passed on its head; combined WP-07 CI and manual acceptance remain to be recorded separately.
 
 ## Traceability and scope
 

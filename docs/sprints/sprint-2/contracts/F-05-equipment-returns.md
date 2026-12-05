@@ -78,6 +78,8 @@ Client borrower, Asset, receiver and timestamp fields are not accepted. The Cust
 | TEST-F05-13 | UI | Loading/empty/409/outage/uncertain | Accessible actionable recovery. |
 | TEST-F05-14 | Regression | Accepted F-01–F-04 suites including Lab 7 cancellation | Existing behavior passes. |
 
+WP-07 Issue #109 actual mapping for AC-F05-09 / TEST-F05-11: `backend/tests/f09.restart.postgres.test.ts` test `persists returned history and actor attribution across a terminated and replaced API process` compares before/after history under both authorized roles and excludes the returned IDs from both role-specific active collections while requiring a real active Loan control. The actual API process uses the same owned database and a different PID. TEST-F05-09 remains the rollback test for AC-F05-07. Final integrated acceptance remains pending.
+
 ## Definition of Done
 
 Versioned contract/STS reviewed; implementation and API/UI/database integration complete; authorization, rollback, timestamp, state, concurrency and PostgreSQL tests pass; Sprint 1 regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded. Current status is documentation-ready only; no implementation or execution evidence is claimed.

@@ -1,5 +1,7 @@
 # BorrowBase System-Level Software Design Specification
 
+Current synchronization note: the F-10 Reporting UI and real-mutation invalidation/stale-response coverage from PR #116 / Issue #108 are integrated in staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`. Its PR checks passed; combined WP-07 CI, manual accessibility and final acceptance remain pending.
+
 > **Q-02 Final Decision — 12 November 2026**
 >
 > Confirmed by Member 2, the F-04 feature owner.
