@@ -2,10 +2,11 @@ import { chromium, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { mkdir } from 'node:fs/promises';
+import { assertReport, assertReportLayout, longModelName, longAssetCode, longReportCategory } from './reports.assertions.mjs';
 
 const origin = 'http://127.0.0.1:5173';
 // Shared navigation works at desktop and collapsed-menu widths.
-async function selectTask(page, name) {
+export async function selectTask(page, name) {
   const link = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true });
   if (!await link.isVisible()) await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await link.click();
@@ -36,6 +37,16 @@ const route = async (page, path) => page.evaluate(async path => {
   const response = await fetch(`/api/v1${path}`);
   return { status: response.status, body: await response.json() };
 }, path);
+
+async function reportOracle(db) {
+  const byCategory = await db.$queryRaw`SELECT m.category, count(*)::int AS count FROM "Asset" a JOIN "EquipmentModel" m ON m.id=a."equipmentModelId" GROUP BY m.category ORDER BY m.category COLLATE "C"`;
+  const byServiceability = { SERVICEABLE: 0, MAINTENANCE: 0, RETIRED: 0 };
+  for (const row of await db.asset.groupBy({ by: ['serviceability'], _count: true })) byServiceability[row.serviceability] = row._count;
+  return { totalAssets: await db.asset.count(), byCategory, byServiceability,
+    availableAssets: await db.asset.count({ where: { serviceability: 'SERVICEABLE', loans: { none: { returnedAt: null } } } }),
+    activeLoans: await db.loan.count({ where: { returnedAt: null } }),
+    overdueLoans: await db.loan.count({ where: { returnedAt: null, dueAt: { lt: new Date() } } }) };
+}
 
 export async function runBaseline(password, db, verifyOwners, { artifacts = true } = {}) {
   const results = [];
@@ -601,8 +612,10 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
 
     await test('B-11', async () => {
       await verifyOwners();
-      const longName = `LONG ${'M'.repeat(115)}`;
-      const longCode = `LONG-${'X'.repeat(123)}`;
+      const longName = longModelName;
+      const longCode = longAssetCode;
+      const reportModel = await db.equipmentModel.create({ data: { name: 'B11 Report category', category: longReportCategory } });
+      await db.asset.create({ data: { equipmentModelId: reportModel.id, assetCode: 'B11-REPORT-CATEGORY' } });
       const longModel = await db.equipmentModel.create({ data: { name: longName, category: 'E2E-LONG' } });
       await db.asset.create({ data: { equipmentModelId: longModel.id, assetCode: longCode } });
       const borrower = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
@@ -702,8 +715,120 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
           await checkHistoryScroll();
           const disclosure = page.getByText('Record identifiers', { exact: true }).first();
           if (await disclosure.count()) { await disclosure.focus(); await page.keyboard.press('Enter'); await check('custodian-history-identifiers'); }
+          await selectTask(page, 'Reports');
+          await assertReport(page, await reportOracle(db));
+          await assertReportLayout(page, width);
+          await check('custodian-reports');
         } finally { await context.close(); }
       }
+    });
+    await test('B-12', async () => {
+      const c = await newPage(), borrower = await newPage();
+      try {
+        expect((await route(c.page, '/custodian/reports/inventory')).status).toBe(401);
+        await login(borrower.page, 'borrower@example.test', 'Demo Borrower');
+        expect((await route(borrower.page, '/custodian/reports/inventory')).status).toBe(403);
+        let forbiddenReads = 0;
+        borrower.page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/custodian/reports/inventory') forbiddenReads++; });
+        await borrower.page.goto(`${origin}/#/reports`);
+        await expect(borrower.page.getByRole('heading', { name: 'Forbidden', level: 1 })).toBeVisible();
+        expect(forbiddenReads).toBe(0);
+        await expect(borrower.page.getByRole('link', { name: 'Reports', exact: true })).toHaveCount(0);
+        await login(c.page, 'custodian@example.test', 'Demo Custodian');
+        let initialRelease;
+        const initialRead = new Promise(resolve => { initialRelease = resolve; });
+        await c.page.route('**/api/v1/custodian/reports/inventory', async route => { await initialRead; await route.continue(); }, { times: 1 });
+        await selectTask(c.page, 'Reports');
+        try { await expect(c.page.getByText('Loading report…', { exact: true })).toBeVisible(); }
+        finally { initialRelease(); }
+        await assertReport(c.page, await reportOracle(db));
+        await c.page.reload();
+        await assertReport(c.page, await reportOracle(db));
+        const verifyReport = async () => { await selectTask(c.page, 'Reports'); await assertReport(c.page, await reportOracle(db)); };
+        await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Equipment Models', exact: true }).click();
+        await c.page.getByRole('button', { name: 'Add Model', exact: true }).click();
+        const modelForm = c.page.getByRole('form', { name: 'Create Model', exact: true });
+        await modelForm.getByLabel('Model name', { exact: true }).fill('B12 Report model');
+        await modelForm.getByLabel('Category', { exact: true }).fill('B12 Category');
+        await modelForm.getByRole('button', { name: 'Create Model', exact: true }).click();
+        await expect(c.page.getByRole('button', { name: 'Edit Model B12 Report model', exact: true })).toBeVisible();
+        await verifyReport();
+        await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Add Asset', exact: true }).click();
+        const assetForm = c.page.getByRole('form', { name: 'Register Asset', exact: true });
+        const model = await db.equipmentModel.findFirstOrThrow({ where: { name: 'B12 Report model', category: 'B12 Category' } });
+        await assetForm.getByLabel('Equipment Model', { exact: true }).selectOption(model.id);
+        await assetForm.getByLabel('Asset code', { exact: true }).fill('B12-REPORT-ASSET');
+        await assetForm.getByRole('button', { name: 'Register Asset', exact: true }).click();
+        await expect(c.page.getByRole('button', { name: 'Edit Asset B12-REPORT-ASSET', exact: true })).toBeVisible();
+        await verifyReport();
+        await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Equipment Models', exact: true }).click();
+        await c.page.getByRole('button', { name: 'Edit Model B12 Report model', exact: true }).click();
+        const editModel = c.page.getByRole('form', { name: 'Edit Model', exact: true });
+        await editModel.getByLabel('Category', { exact: true }).fill('zB12 Updated category');
+        await editModel.getByRole('button', { name: 'Save Model', exact: true }).click();
+        await expect(editModel).toHaveCount(0);
+        await verifyReport();
+        await verifyOwners();
+        const asset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'B12-REPORT-ASSET' } });
+        const owner = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
+        const request = await db.borrowRequest.create({ data: { assetId: asset.id, borrowerId: owner.id } });
+        await selectTask(c.page, 'Requests');
+        const card = c.page.locator('article').filter({ hasText: request.id });
+        await card.getByRole('button', { name: 'Checkout', exact: true }).click();
+        await card.getByRole('button', { name: 'Confirm checkout', exact: true }).click();
+        await expect(c.page.getByText('Checkout successful', { exact: true })).toBeVisible();
+        await verifyReport();
+        const loan = await db.loan.findUniqueOrThrow({ where: { borrowRequestId: request.id } });
+        await selectTask(c.page, 'Loans');
+        const row = c.page.locator('li').filter({ hasText: loan.id });
+        await row.getByRole('button', { name: 'Return', exact: true }).click();
+        await row.getByRole('button', { name: 'Confirm return', exact: true }).click();
+        await expect(c.page.getByText('Return successful', { exact: true })).toBeVisible();
+        await verifyReport();
+        await selectTask(c.page, 'Inventory');
+        await c.page.getByRole('button', { name: 'Edit Asset B12-REPORT-ASSET', exact: true }).click();
+        const editAsset = c.page.getByRole('form', { name: 'Edit Asset', exact: true });
+        await editAsset.getByLabel('Serviceability', { exact: true }).selectOption('MAINTENANCE');
+        await editAsset.getByRole('button', { name: 'Save Asset', exact: true }).click();
+        await expect(editAsset).toHaveCount(0);
+        await verifyReport();
+        // Fault only the GET; authentication and the restored response remain real.
+        await c.page.route('**/api/v1/custodian/reports/inventory', route => route.fulfill({ status: 503, json: { error: { message: 'Report unavailable' } } }), { times: 1 });
+        await c.page.getByRole('button', { name: 'Refresh Reports', exact: true }).click();
+        await expect(c.page.getByRole('alert', { name: 'Report could not be loaded' })).toBeVisible();
+        await c.page.getByRole('button', { name: 'Retry report', exact: true }).click();
+        await assertReport(c.page, await reportOracle(db));
+        let release;
+        const held = new Promise(resolve => { release = resolve; });
+        await c.page.route('**/api/v1/custodian/reports/inventory', async route => { await held; await route.continue(); }, { times: 1 });
+        await c.page.getByRole('button', { name: 'Refresh Reports', exact: true }).click();
+        try {
+          await expect(c.page.getByText('Updating report…', { exact: true })).toBeVisible();
+          await expect(c.page.getByRole('button', { name: 'Refresh Reports', exact: true })).toBeDisabled();
+        } finally { release(); }
+        await assertReport(c.page, await reportOracle(db));
+        // Only the verified disposable database is emptied, after B-01–B-11.
+        // Preserve and restore every affected row even if the empty-state assertion fails.
+        await verifyOwners();
+        const saved = { assets: await db.asset.findMany(), requests: await db.borrowRequest.findMany(), loans: await db.loan.findMany() };
+        let emptied = false;
+        try {
+          await db.$transaction([db.loan.deleteMany(), db.borrowRequest.deleteMany(), db.asset.deleteMany()]);
+          emptied = true;
+          await c.page.getByRole('button', { name: 'Refresh Reports', exact: true }).click();
+          await assertReport(c.page, await reportOracle(db));
+          await expect(c.page.getByText('No categories.', { exact: true })).toBeVisible();
+        } finally {
+          await verifyOwners();
+          if (emptied) await db.$transaction(async tx => {
+            await tx.asset.createMany({ data: saved.assets });
+            await tx.borrowRequest.createMany({ data: saved.requests }); await tx.loan.createMany({ data: saved.loans });
+          });
+        }
+      } finally { await c.context.close(); await borrower.context.close(); }
     });
   } finally { await browser.close(); }
   return results;
