@@ -122,9 +122,9 @@ try {
     if (mode === '--baseline' || mode === '--baseline-no-artifacts') {
       const { runBaseline } = await import('./baseline.mjs');
       const results = await runBaseline(fixturePassword, prisma, verify, { artifacts: mode === '--baseline' });
-      if (results.length !== 11) throw new Error('Baseline must execute all eleven required cases');
+      if (results.length !== 12) throw new Error('Baseline must execute all twelve required cases');
       if (results.some(result => result.status !== 'PASS')) throw new Error('One or more implemented baseline cases failed');
-      console.log('All B-01–B-11 automated baseline scenarios passed; manual visual review remains required.');
+      console.log('All B-01–B-12 automated baseline scenarios passed; manual visual review remains required.');
     } else {
       const { browserSmoke } = await import('./smoke.mjs');
       await browserSmoke(fixturePassword, () => { owned(); assertListenerOwned(3000, api.pid); assertListenerOwned(5173, vite.pid); });

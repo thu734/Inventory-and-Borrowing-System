@@ -1,6 +1,6 @@
 # BorrowBase System-Level Software Design Specification
 
-WP-08 current-candidate note: the Reports route displays an unavailable state even though the reporting API exists. See [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md) for integrated-source verification and pending UI/acceptance work; this does not change approved design requirements.
+Current synchronization note: the F-10 Reporting UI and real-mutation invalidation/stale-response coverage from PR #116 / Issue #108 are integrated in staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`; WP-07 merged at `8dbc22262bfb3ee3deaf65117f23259384faf16e`. See [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md) for tested-source boundaries. WP-08 combined CI, manual accessibility and final acceptance remain pending; approved design requirements are unchanged.
 
 > **Q-02 Final Decision — 12 November 2026**
 >
@@ -95,7 +95,7 @@ The feature inventory is authoritative for names, responsibilities, dependencies
 | F-07 Inventory Administration | Custodian maintenance of models, Assets, serviceability and historical references | Sprint 2 planned; depends on F-01, F-02, F-04 and SYS-01 |
 | F-08 Catalog Search | Search and filtering by asset code, model, category and availability | Sprint 2 planned; depends on F-01, F-02 and query policy Q-04 |
 | F-09 Borrowing History | Authorized completed-loan history for Borrowers and Custodians | Sprint 3 planned; depends on F-05, F-06 and SYS-01 |
-| F-10 Reporting | Custodian inventory, active-loan and overdue summaries from persisted state | Sprint 3 planned; depends on F-05, F-06, F-07 and reporting policy Q-04 |
+| F-10 Reporting | Custodian inventory, active-loan and overdue summaries from persisted state | API integrated in PR #103; Reports UI in Issue #108; depends on F-05, F-06, F-07 and Q-04 |
 
 SYS-01 is the shared database foundation. SYS-02 covers verification and delivery quality across increments; it is not an additional user-facing feature.
 
@@ -164,7 +164,7 @@ npm run db:seed
 
 ### 4.4 Feature extensions
 
-F-05 records returns on the existing Loan and uses Asset-first transaction ordering. F-06 persists due dates and derives overdue state for active Loans. F-07 provides guarded Model and Asset administration while preserving referenced history. F-08 applies search and category/availability filters through the catalog query. F-09 provides read-only, role-scoped completed-loan history from existing records. F-10 reporting remains unimplemented; its contract specifies a consistent-snapshot summary from persisted inventory and Loan data.
+F-05 records returns on the existing Loan and uses Asset-first transaction ordering. F-06 persists due dates and derives overdue state for active Loans. F-07 provides guarded Model and Asset administration while preserving referenced history. F-08 applies search and category/availability filters through the catalog query. F-09 provides read-only, role-scoped completed-loan history from existing records. F-10 uses the integrated Custodian-only consistent-snapshot API. `InventoryReport` presents its values without client aggregation; the session-keyed shell invalidates it through existing confirmed checkout, return and inventory callbacks, suspends reads while inactive and fetches on re-entry.
 
 ## Lab 7 contract delta — Issue #71
 
@@ -180,10 +180,10 @@ The authenticated application shell contains the BorrowBase header, session boot
 |---|---|
 | Authentication | `AuthProvider` resolves `/api/v1/auth/me` before protected content is rendered. A 401 triggers session revalidation; protected content stays hidden while the result is pending. |
 | Borrower navigation | Equipment, My Requests, My Loans and History. Requests use the selected physical Asset ID and current server availability. |
-| Custodian navigation | Equipment, Requests, Loans, Inventory and History. Reports navigation is omitted until Issue #108 implements F-10; direct entry remains an unavailable state. |
+| Custodian navigation | Equipment, Requests, Loans, Inventory, History and Reports. Reports reuses the centralized Custodian route guard. |
 | Equipment Catalog | F-02 presents responsive Asset cards and a dedicated UUID-based detail route. Filters retain draft/applied values across detail navigation; F-03 request review reads current server availability before submission. |
 | Custodian task views | Requests and Loans are distinct views. The existing inventory adapter currently serves Assets and Models; dedicated Inventory Models routing remains deferred to Issue #107. |
-| Later operations | F-05 through F-09 provide returns, due/overdue behavior, inventory administration, filtering and history. F-10 reporting remains unimplemented. |
+| Later operations | F-05 through F-09 provide returns, due/overdue behavior, inventory administration, filtering and history. F-10 provides the Custodian read-only inventory report; integrated UI acceptance remains subject to B-12/L-05. |
 
 Borrower request and active-Loan lists present Bangkok timestamps, server states and owned-detail retrieval. Completed history uses readable operational columns/cards with labeled identifier disclosures; the same presentation retains Custodian Borrower attribution and all contracted IDs. Loading, empty and retry states retain their existing access and recovery semantics.
 

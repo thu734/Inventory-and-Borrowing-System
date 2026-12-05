@@ -40,6 +40,8 @@ Versioned clarification recorded 29 November 2026 from the release owner's appro
 | TEST-F09-05 | API/security | Two Borrowers with returned Loans each request their own collection; anonymous caller; Borrower requests Custodian collection | Own collections return 200 without foreign rows or counts; anonymous receives 401; Borrower receives 403 on Custodian history. No detail endpoint is assumed |
 | TEST-F09-06 | UI/integration | Empty/error/restart and mixed null/recorded attribution | 200 empty items; no-query validation returns 400; errors are safe/retryable; records persist after restart; both role views display "Return Custodian not recorded" for null attribution and the recorded Custodian otherwise |
 
+WP-07 Issue #109 maps the actual process restart portion of TEST-F09-06 to `backend/tests/f09.restart.postgres.test.ts`, test `persists returned history and actor attribution across a terminated and replaced API process`: both role histories are compared before/after, including recorded and historical-null attribution. UI and final integrated/manual acceptance remain separate.
+
 ## Deliverable 2 checkpoint slice
 
 Implement and test: after F-05 return, a Borrower no longer sees the Loan under active Loans and sees it in completed history; the Custodian sees it within permitted scope. This is meaningful progress, not complete F-09 acceptance.

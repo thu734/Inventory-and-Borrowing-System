@@ -379,6 +379,78 @@ describe('F-04 real PostgreSQL checkout integration', () => {
       expect(loans).toHaveLength(1);
     }
   }, 20000);
+  it('TEST-REG-01/TEST-F04-06 proves two independent checkouts contend on the Asset lock', async () => {
+    const asset = await createAsset('TWO-CHECKOUT-LOCK');
+    const firstRequest = await createRequest(asset.id, ids.borrowerA);
+    const secondRequest = await createRequest(asset.id, ids.borrowerB);
+    const firstClient = new PrismaClient();
+    const secondClient = new PrismaClient();
+    const firstApp = buildApp(firstClient);
+    const secondApp = buildApp(secondClient);
+    let release!: () => void;
+    const locked = new Promise<void>(resolve => { release = resolve; });
+    let markLocked!: () => void;
+    const holderHasLock = new Promise<void>(resolve => { markLocked = resolve; });
+    const holder = db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Asset" WHERE "id" = ${asset.id} FOR UPDATE`;
+      markLocked();
+      await locked;
+    }, { timeout: 15000 });
+    const waitForAssetLockWaiters = async (expected: number) => {
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const rows = await db.$queryRaw<{ pid: number }[]>`
+          SELECT pid
+          FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FROM "Asset"%'
+            AND pid <> pg_backend_pid()
+        `;
+        if (new Set(rows.map(row => row.pid)).size >= expected) return rows;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      throw new Error(`Timed out waiting for ${expected} independent Asset lock waiters`);
+    };
+    try {
+      const firstCustodian = await login('custodian', firstApp);
+      const secondCustodian = await login('custodian', secondApp);
+      await holderHasLock;
+      const firstCheckout = checkout(firstCustodian.agent, firstCustodian.csrf, firstRequest.id).then(result => result);
+      await waitForAssetLockWaiters(1);
+      const secondCheckout = checkout(secondCustodian.agent, secondCustodian.csrf, secondRequest.id).then(result => result);
+      const lockWaitEvidence = await waitForAssetLockWaiters(2);
+      expect(new Set(lockWaitEvidence.map(row => row.pid)).size).toBe(2);
+      release();
+      await holder;
+      const outcomes = await Promise.all([firstCheckout, secondCheckout]);
+      expect(outcomes.map(result => result.status).sort()).toEqual([201, 409]);
+      const winner = outcomes.find(result => result.status === 201)!;
+      const loser = outcomes.find(result => result.status === 409)!;
+      expect(loser.body.error.code).toBe('ASSET_UNAVAILABLE');
+      const savedRequests = await db.borrowRequest.findMany({
+        where: { id: { in: [firstRequest.id, secondRequest.id] } },
+        orderBy: { id: 'asc' }
+      });
+      const savedLoans = await db.loan.findMany({ where: { assetId: asset.id } });
+      expect(savedLoans).toHaveLength(1);
+      expect(savedLoans[0]).toMatchObject({
+        borrowRequestId: winner.body.data.request.id,
+        assetId: asset.id,
+        borrowerId: winner.body.data.request.borrower.id
+      });
+      expect(savedRequests.filter(row => row.status === 'FULFILLED')).toHaveLength(1);
+      expect(savedRequests.filter(row => row.status === 'PENDING')).toHaveLength(1);
+      expect(savedRequests.find(row => row.status === 'PENDING')).toMatchObject({
+        fulfilledAt: null,
+        cancelledAt: null
+      });
+    } finally {
+      release();
+      await holder;
+      await firstClient.$disconnect();
+      await secondClient.$disconnect();
+    }
+  }, 30000);
   it('TEST-F04-01 lists, filters and retrieves requests', async () => {
     const firstAsset = await createAsset('LIST-A');
     const secondAsset = await createAsset('LIST-B');

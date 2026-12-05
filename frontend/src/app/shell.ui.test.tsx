@@ -43,7 +43,7 @@ describe('L-01 / UI-01, UI-02, UI-07 shared shell', () => {
     expect(screen.getByRole('searchbox')).toHaveValue('saved filter');
     expect(screen.getByRole('link', { name: 'Equipment', current: 'page' })).toBeVisible();
   });
-  it('separates Custodian Requests and Loans; does not fabricate a report page', async () => {
+  it('separates Custodian Requests and Loans; exposes Reports without reading it while inactive', async () => {
     const fetcher = start('CUSTODIAN');
     await navigate('Requests');
     expect(await screen.findByRole('heading', { name: 'Borrowing Requests' })).toBeVisible();
@@ -59,7 +59,8 @@ describe('L-01 / UI-01, UI-02, UI-07 shared shell', () => {
     expect(requestReads()).toBe(1);
     expect(loanReads()).toBe(1);
     expect(screen.queryByRole('heading', { name: 'Borrowing Requests' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).queryByText('Reports')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Reports' })).toBeVisible();
+    expect(fetcher.mock.calls.some(([path]) => String(path).includes('/reports/inventory'))).toBe(false);
     expect(screen.queryByText('Total Assets')).not.toBeInTheDocument();
   });
   it('normalizes legacy own-record links without granting Custodian access', async () => {
