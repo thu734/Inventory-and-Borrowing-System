@@ -1,6 +1,6 @@
 # Sprint 3 browser acceptance scenarios
 
-WP-08 local candidate `0a001c9`: no-artifact B-01–B-11 passed; L-01 has partial baseline coverage, L-02–L-04 have partial automated coverage and L-05 requires human visual review. B-12 and report invalidation remain INCOMPLETE because the Reports UI is unavailable. The detailed human procedure and pending tester fields are in [WP-08 handoff](evidence/wp08-acceptance-handoff.md).
+Historical WP-08 local candidate `0a001c9`: no-artifact B-01–B-11 passed. Reporting UI is now integrated, and CI #70 on synthetic merge `e0755ef` passed B-01–B-12; PR #117 at `b706f43` has six successful checks including its Chromium baseline. L-01–L-05 human visual and accessibility acceptance remains pending where required; prior automated and fixture-backed coverage does not substitute for it. The detailed human procedure and pending tester fields are in [WP-08 handoff](evidence/wp08-acceptance-handoff.md).
 
 The real-stack Playwright baseline exercises the application through the browser, API and isolated PostgreSQL fixtures. The scenarios below are implemented by `scripts/e2e/baseline.mjs`, launched with `npm run test:e2e:baseline`. The existing smoke check is `npm run test:e2e:smoke`. Run both through the existing Linux CI workflow; execution results and tested versions belong in the [traceability matrix](../../traceability.md).
 
