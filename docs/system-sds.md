@@ -1,22 +1,7 @@
 # BorrowBase System-Level Software Design Specification
 
-Current synchronization note: the F-10 Reporting UI and real-mutation invalidation/stale-response coverage from PR #116 / Issue #108 are integrated in staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`; WP-07 merged at `8dbc22262bfb3ee3deaf65117f23259384faf16e`. WP-08 PR #117 documentation head `de2db9f` has six successful checks in CI #72 (synthetic merge `4b7671b`); the prepared UAT application remains at `b706f43`. See [WP-08 evidence](sprints/sprint-3/evidence/wp08-acceptance-handoff.md) for tested-source boundaries. Manual accessibility and final acceptance remain pending; approved design requirements are unchanged.
+Shared design and interfaces below describe the integrated implementation. Verification results and tested versions are maintained in [traceability](traceability.md); acceptance obligations are maintained in the [WP-08 handoff](sprints/sprint-3/evidence/wp08-acceptance-handoff.md).
 
-> **Q-02 Final Decision — 12 November 2026**
->
-> Confirmed by Member 2, the F-04 feature owner.
-> When a Custodian fulfills one BorrowRequest, competing PENDING
-> requests for the same Asset remain PENDING. They are not
-> automatically cancelled or fulfilled.
->
-> The Asset is unavailable while an active Loan exists.
-> Any later checkout must revalidate Asset eligibility.
->
-> This is the adopted Sprint 1 implementation policy.
-> Its behavior is verified by TEST-F04-07 using PostgreSQL.
-> This decision supersedes earlier draft references describing
-> Q-02 as awaiting Member 2 confirmation.
->
 ## 1. System overview
 
 BorrowBase is a browser-based equipment inventory and borrowing system for a hypothetical KMUTT Computer Engineering Department lending service. It uses synthetic users, equipment and transactions. The system boundary is:
@@ -31,7 +16,7 @@ The two application actors are:
 
 | Actor | Responsibilities | Access boundary |
 |---|---|---|
-| Borrower | Authenticate, view equipment, submit requests, and view own requests and active loans | Own protected records only; cannot checkout equipment, maintain inventory or view department reports |
+| Borrower | Authenticate, view equipment, submit requests, cancel own pending requests, and view own requests, active loans and completed history | Own protected records only; cannot checkout equipment, maintain inventory or view department reports |
 | Custodian | Authenticate, manage department borrowing operations, checkout and return equipment, maintain inventory and view reports | Department-wide operational records; no multi-department tenancy |
 
 An `EquipmentModel` describes a type of equipment. Each physical `Asset` has a unique asset code. A `BorrowRequest` records a Borrower's intent and does not reserve an Asset. A `Loan` records an actual checkout. Availability is derived from serviceability and active-loan state.
@@ -54,7 +39,7 @@ Real-account integration, public registration, payments, fines, multi-department
 | Application/API | Node.js, Express, TypeScript | HTTP routing, session authentication, Origin/CSRF checks, role guards, input validation, domain orchestration and safe error responses |
 | Data access | Prisma ORM | Typed queries, transactions, explicit DTO projections and database access boundaries |
 | Persistence | PostgreSQL | Durable entities, relationships, indexes, foreign keys, check constraints, partial unique indexes and transactional concurrency control |
-| Verification | Vitest, Supertest, React Testing Library | Unit/API behavior, real PostgreSQL integration, database integrity and UI state verification |
+| Verification | Vitest, Supertest, React Testing Library, Playwright | Unit/API behavior, real PostgreSQL integration, database integrity and UI state verification |
 
 The frontend communicates with the backend through `/api/v1` requests. The Vite development server proxies `/api` to the backend. The backend derives identity from the authenticated session and never treats client-supplied user IDs or roles as authority.
 
@@ -71,7 +56,7 @@ flowchart LR
     DB --> SEED[Synthetic seed and migrations]
 ```
 
-The diagram shows logical boundaries. It does not imply that every feature module or cloud deployment component is already implemented.
+The diagram shows logical boundaries within one deployable application; PostgreSQL is a separate durable service.
 
 ### 2.2 Responsibility boundaries
 
@@ -90,12 +75,12 @@ The feature inventory is authoritative for names, responsibilities, dependencies
 | F-02 Equipment Catalog | List/detail views for physical Assets, model/category information, serviceability and computed availability | Implemented and integrated for Sprint 1; depends on F-01 and SYS-01; provides the selected-Asset interface consumed by F-03 |
 | F-03 Borrowing Requests and Own Records | Create eligible `PENDING` requests, cancel only own PENDING requests, and retrieve only the authenticated Borrower's requests and active Loans | Implemented and integrated for Sprint 1; depends on F-01, F-02's selected-Asset interface and SYS-01; F-04 supplies real checked-out Loans |
 | F-04 Custodian Checkout | Custodian request/loan queue, exclusive checkout with CANCELLED rejection, atomic fulfillment and department active-loan retrieval | Implemented and integrated for Sprint 1; depends on F-01, F-02, F-03 request creation and SYS-01; requires the shared Asset-lock convention |
-| F-05 Returns | Record returns and recompute availability from serviceability and active-loan state | Sprint 2 planned; depends on F-04 and SYS-01 |
-| F-06 Due/Overdue Management | Due-date policy, overdue calculation and upgrade/backfill of Sprint 1 Loans | Sprint 2 planned; depends on F-04 and the agreed Q-03 policy |
-| F-07 Inventory Administration | Custodian maintenance of models, Assets, serviceability and historical references | Sprint 2 planned; depends on F-01, F-02, F-04 and SYS-01 |
-| F-08 Catalog Search | Search and filtering by asset code, model, category and availability | Sprint 2 planned; depends on F-01, F-02 and query policy Q-04 |
-| F-09 Borrowing History | Authorized completed-loan history for Borrowers and Custodians | Sprint 3 planned; depends on F-05, F-06 and SYS-01 |
-| F-10 Reporting | Custodian inventory, active-loan and overdue summaries from persisted state | API integrated in PR #103; Reports UI in Issue #108; depends on F-05, F-06, F-07 and Q-04 |
+| F-05 Returns | Record returns and recompute availability from serviceability and active-loan state | Implemented; depends on F-04 and SYS-01 |
+| F-06 Due/Overdue Management | Due-date policy, overdue calculation and upgrade/backfill of Sprint 1 Loans | Implemented; depends on F-04 and the agreed Q-03 policy |
+| F-07 Inventory Administration | Custodian maintenance of models, Assets, serviceability and historical references | Implemented; depends on F-01, F-02, F-04 and SYS-01 |
+| F-08 Catalog Search | Search and filtering by asset code, model, category and availability | Implemented; depends on F-01, F-02 and query policy Q-04 |
+| F-09 Borrowing History | Authorized completed-loan history for Borrowers and Custodians | Implemented; depends on F-05, F-06 and SYS-01 |
+| F-10 Reporting | Custodian inventory, active-loan and overdue summaries from persisted state | Implemented API and Reports UI; depends on F-05, F-06, F-07 and Q-04 |
 
 SYS-01 is the shared database foundation. SYS-02 covers verification and delivery quality across increments; it is not an additional user-facing feature.
 
@@ -112,7 +97,7 @@ The implemented Prisma schema contains the following entities:
 | `EquipmentModel` | Unique `(name, category)` equipment type with optional description; has many Assets |
 | `Asset` | Physical unit identity, unique `assetCode`, model reference and `serviceability` (`SERVICEABLE`, `MAINTENANCE`, `RETIRED`) |
 | `BorrowRequest` | Borrower and Asset references, `status` (`PENDING`, `FULFILLED` or `CANCELLED`), creation time, optional fulfillment time and nullable server-generated cancellation time |
-| `Loan` | Checkout record linking a BorrowRequest, Asset, Borrower and checking-out Custodian, with checkout and optional return information |
+| `Loan` | Checkout record linking a BorrowRequest, Asset, Borrower and checking-out Custodian, with checkedOutAt, nullable-schema dueAt, optional returnedAt and return-Custodian attribution. Application reads require dueAt; the F-06 writer guard fills omitted/null due dates |
 
 ```mermaid
 erDiagram
@@ -149,32 +134,19 @@ Cancellation and checkout use the same transaction protocol: read the request to
 
 ### 4.3 Local database lifecycle
 
-Local development uses PostgreSQL, Prisma migrations and synthetic seed data:
-
-```bash
-cp .env.example .env
-cp backend/.env.example backend/.env
-npm ci
-npm run db:generate
-npm run db:migrate
-npm run db:seed
-```
-
-`DATABASE_URL` points to the local database. The seed requires synthetic `SEED_BORROWER_PASSWORD` and `SEED_CUSTODIAN_PASSWORD` values and creates `borrower@example.test`, `custodian@example.test` and synthetic equipment fixtures. Database tests use separately named disposable databases and never reset a running application database.
+Local development uses explicit migrations and synthetic seed commands from the [README](../README.md). The [isolated UAT procedure](sprints/sprint-3/evidence/wp08-acceptance-handoff.md#member-2-prepare-an-isolated-environment-for-independent-testers) defines separate project-scoped resources. Database tests use the guarded runner and never reset a running application database.
 
 ### 4.4 Feature extensions
 
-F-05 records returns on the existing Loan and uses Asset-first transaction ordering. F-06 persists due dates and derives overdue state for active Loans. F-07 provides guarded Model and Asset administration while preserving referenced history. F-08 applies search and category/availability filters through the catalog query. F-09 provides read-only, role-scoped completed-loan history from existing records. F-10 uses the integrated Custodian-only consistent-snapshot API. `InventoryReport` presents its values without client aggregation; the session-keyed shell invalidates it through existing confirmed checkout, return and inventory callbacks, suspends reads while inactive and fetches on re-entry.
+F-05 records returns on the existing Loan and uses Asset-first transaction ordering. F-06 persists due dates and derives overdue state for active Loans. Its backfill and persistent writer trigger preserve older-writer compatibility; the maintenance job reruns the guard before normal rollout, as defined in F-06 rollout safety. F-07 provides guarded Model and Asset administration while preserving referenced history. F-08 applies search and category/availability filters through the catalog query. F-09 provides read-only, role-scoped completed-loan history from existing records. F-10 uses the integrated Custodian-only consistent-snapshot API. `InventoryReport` presents its values without client aggregation; the session-keyed shell invalidates it through existing confirmed checkout, return and inventory callbacks, suspends reads while inactive and fetches on re-entry.
 
-## Lab 7 contract delta — Issue #71
-
-The revised F-03/F-04 contracts add persisted `CANCELLED` request state, owner-only cancellation, cancelled-checkout rejection, and mutually exclusive atomic cancellation/checkout. Part A originally made no schema change; the forward migration and application changes are now implemented and merged in PR #76 at staging `1c8029e`. [Current Lab 7 verification](labs/lab-07/implementation-plan.md#d-current-verification-evidence--26-november-2026) records passing fresh-database migration, fresh-instance persistence and both forced cancellation/checkout race outcomes. Populated-database upgrade preservation is not established by that CI run. [Release PR #79](https://github.com/thu734/Inventory-and-Borrowing-System/pull/79) subsequently merged at accepted main `7daa6a9`, included in this baseline. The linked CI snapshot does not establish production outcomes. F-01/F-02 and Sprint 2 modules are unaffected.
+The approved Lab 7 change (Issue #71, contract PR #74) adds owner-only PENDING → CANCELLED and cancelled-checkout rejection. F-03/F-04 preserve the row/history and serialize cancellation with checkout; their stable AC/STS identifiers define the transition.
 
 ## 5. UI architecture
 
 The authenticated application shell contains the BorrowBase header, session bootstrap, current-role identity, sign-out action and role-specific workspace. Protected content is not rendered until `/api/v1/auth/me` resolves.
 
-### Existing and planned navigation
+### Task navigation
 
 | UI area | Design |
 |---|---|
@@ -182,8 +154,8 @@ The authenticated application shell contains the BorrowBase header, session boot
 | Borrower navigation | Equipment, My Requests, My Loans and History. Requests use the selected physical Asset ID and current server availability. |
 | Custodian navigation | Equipment, Requests, Loans, Inventory, History and Reports. Reports reuses the centralized Custodian route guard. |
 | Equipment Catalog | F-02 presents responsive Asset cards and a dedicated UUID-based detail route. Filters retain draft/applied values across detail navigation; F-03 request review reads current server availability before submission. |
-| Custodian task views | Requests and Loans are distinct views. The existing inventory adapter currently serves Assets and Models; dedicated Inventory Models routing remains deferred to Issue #107. |
-| Later operations | F-05 through F-09 provide returns, due/overdue behavior, inventory administration, filtering and history. F-10 provides the Custodian read-only inventory report; integrated UI acceptance remains subject to B-12/L-05. |
+| Custodian task views | Requests and Loans are distinct views. Inventory has dedicated Asset and Model list/create/edit routes. |
+| Later operations | F-05 through F-09 provide returns, due/overdue behavior, inventory administration, filtering and history. F-10 provides the Custodian read-only inventory report; the browser scenario plan defines its UI verification targets. |
 
 Borrower request and active-Loan lists present Bangkok timestamps, server states and owned-detail retrieval. Completed history uses readable operational columns/cards with labeled identifier disclosures; the same presentation retains Custodian Borrower attribution and all contracted IDs. Loading, empty and retry states retain their existing access and recovery semantics.
 
@@ -264,6 +236,7 @@ Role and ownership checks are enforced in Express middleware and database predic
 |---|---:|---:|
 | Authenticate and view own identity | Yes | Yes |
 | Browse catalog | Yes | Yes |
+| View completed Loan history | Own only | Department |
 | Create a BorrowRequest | Yes | No |
 | Cancel an own PENDING BorrowRequest | Yes | No |
 | Read own requests and active Loans | Yes | No |
@@ -286,31 +259,15 @@ The backend requires:
 - Exact `APP_ORIGIN`.
 - `CSRF_SECRET` with at least 32 bytes of entropy.
 
-The root environment also supplies synthetic seed passwords. Environment files are ignored and must never contain committed credentials. Prisma CLI commands and the backend use the configured database URL; migrations and seeding are explicit operations rather than application-startup side effects.
+Development/test databases are separate from production. Backup and recovery decisions follow [Lab 7 release safety](labs/lab-07/release-safety.md). The root environment also supplies synthetic seed passwords. Environment files are ignored and must never contain committed credentials. Prisma CLI commands and the backend use the configured database URL; migrations and seeding are explicit operations rather than application-startup side effects.
 
 Build and runtime are separate: TypeScript is checked and the backend build emits compiled artifacts through `tsconfig.build.json`; the current development script runs `src/server.ts` with Node's watch mode. The frontend build runs TypeScript checking and emits a Vite static artifact. At the historical Sprint 1 baseline, a production process/container start command remained deployment work; the current `Dockerfile` supplies the application start command.
 
-### 8.2 Historical Sprint 1 packaging and cloud deployment plan
+### 8.2 Packaging and deployment
 
-The following is the historical Sprint 1 delivery plan. Packaging and release automation now exist in `Dockerfile`, `.github/workflows/deploy.yml` and `deploy/release.sh`; see the [deployment guide](labs/lab-05/deployment.md). The supplied GCP pre-release checks and remaining Lab 7 gates are recorded in the [Lab 7 plan](labs/lab-07/implementation-plan.md#e-pre-release-checks-and-remaining-gates). Production verification is outside this reconciliation. At the original planning baseline, container packaging and GCP deployment were planned delivery work, not yet implemented. The intended deployment separation is:
+One Cloud Run service serves the built React frontend and Express API on the same HTTPS origin; Cloud SQL PostgreSQL stores durable records and sessions. The Dockerfile defines a runtime image and a separate build/maintenance image containing migrations and seed tooling. Artifact Registry holds immutable images; Secret Manager supplies secrets and GitHub Actions uses WIF.
 
-```text
-Browser
-  -> HTTPS frontend static hosting/container
-  -> HTTPS Node.js API service
-  -> private/durable PostgreSQL service
-```
-
-A future GCP design may use a managed container runtime such as Cloud Run for the frontend/API and Cloud SQL for PostgreSQL; these are candidate services, not deployed resources in this deliverable. The deployment design must provide:
-
-- durable PostgreSQL storage and backups;
-- secret injection for `DATABASE_URL`, `CSRF_SECRET` and seed/deployment credentials;
-- HTTPS and an exact production `APP_ORIGIN`;
-- controlled Prisma migration execution before application rollout;
-- separate development, test and production databases;
-- health, logging and rollback procedures that do not expose credentials or session tokens.
-
-No Docker image, GCP project, Cloud Run service, Cloud SQL instance or production deployment is claimed as existing.
+Normal releases run the maintenance migration/writer gate before deploying a revision without traffic, verify image/readiness, then switch traffic and run smoke checks. Startup performs neither migrations nor seed. Configuration and recovery procedures are maintained in the [deployment runbook](labs/lab-05/deployment.md) and [F-06 rollout safety](sprints/sprint-2/f06-rollout-safety.md). A traffic rollback does not undo migrations and requires a schema-compatible application revision.
 
 ## 9. Architectural decisions and dependencies
 
@@ -321,22 +278,7 @@ No Docker image, GCP project, Cloud Run service, Cloud SQL instance or productio
 5. PostgreSQL constraints preserve unique user/asset identities, request/loan relationships, one active Loan per Asset and one pending request per Borrower/Asset pair.
 6. Request creation and checkout use transactions and lock the Asset first. F-04 preserves this ordering and atomically transitions the selected request, creates the Loan and enforces active-loan exclusivity.
 7. F-02 supplies selected physical Asset identity to F-03. F-04 consumes PENDING requests and supplies the real checkout-created Loans retrieved by F-03.
-8. Q-02 implemented behavior: when F-04 fulfills one request and creates a Loan, competing requests remain `PENDING`. Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. This supersedes the earlier pending-acknowledgement wording; it does not approve unrelated security/API decisions or full release acceptance.
+8. Q-02 implemented behavior: when F-04 fulfills one request and creates a Loan, competing requests remain `PENDING`. Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. The decision is recorded under SRS Q-02.
 9. F-05 through F-10 depend on the shared schema and the state transitions established by F-03/F-04. Due-date, history and reporting behavior must not be inferred from Sprint 1 active-loan retrieval.
 10. The frontend uses centralized hash routing and role-specific task views. Route guards are a presentation boundary; API authentication and authorization remain authoritative. Mounted inactive views preserve local drafts but must not issue reads; task activation reloads authoritative data.
 11. Mutation recovery is client-side and session-scoped. The in-memory ledger blocks duplicate submissions while pending, retains uncertain outcomes without retrying writes, and permits only read-only reconciliation. A 401 restarts session validation before protected content can be shown.
-
-## 10. Verification status and review limits
-
-Current Lab 7 implementation/review and CI results are linked in Section 4. The following November 12 snapshot retains its historical limits; the newer cancellation/checkout barrier tests and focused UI accessibility tests do not establish full two-checkout synchronization, all-screen accessibility or production acceptance.
-
-F-01–F-04 are mounted in the integrated application. The [November 12 integrated verification](sprints/sprint-1/evidence/Sprint-1-integration-verification.md) records execution at `3710af0`: 159 unique passing tests in successful runs, typechecks/builds and real browser/PostgreSQL checkout, ownership, conflict and restart checks. Application/schema/test source is unchanged through documentation baseline `21ad3e3`; this editorial audit did not rerun those checks.
-
-The catalog still displays stale Available state immediately after checkout until Refresh Equipment. API/database availability and checkout exclusivity are correct. This is a known FR-02/FR-06 UI defect, not an approved relaxation of the availability requirement. Full keyboard/accessibility, all real-browser states, a barrier-controlled synchronized checkout race and a new full clean-checkout reproduction remain incomplete. Deployed security and later-sprint features are not verified by local evidence.
-
-The eight-hour session, cookie, hashing and Origin/CSRF mechanisms above describe actual S1 implementation and local SRS D-11. Their description does not resolve formal review caveats retained in the earlier contracts. Q-01 duplicate rejection is explicitly approved in F-03 and Q-02 is confirmed by Member 2 in `e78dc65`; unrelated security/API approval records still require team reconciliation. The historical pending Q-03/Q-04 policy-review status is superseded by PR #73; NFR-05 now specifies the local measurement baseline selected on 28 November 2026, not a historical approval. No additional verification or release acceptance is implied.
-
-
-### Sprint 3 WP-06 proposed working-tree mapping
-
-`CustodianWorkspace` retains read/write and recovery state while `CustodianPages` presents Requests and Loans. `InventoryAdministration` owns the Asset/Model page adapter. Proposed `App.tsx` and `routes.ts` changes register direct-entry routes and retain one mounted workspace; these shared changes require Member 6 review and are not a merged release.

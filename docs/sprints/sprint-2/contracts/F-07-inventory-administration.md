@@ -1,5 +1,7 @@
 # F-07 — Inventory Administration
 
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
+
 - Contract version: 0.2
 - STS version: 0.2
 - Revision date: 2026-11-24
@@ -7,15 +9,13 @@
 - Reviewer: MoeD3482; approved baseline `b54f722` in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73), 26 November 2026 (Asia/Bangkok)
 Historical approval status: baseline contract/STS approved in PR #73; at that time it was not implemented and tests were not executed. Additional input, response and serialization details below are selected on 28 November 2026 for normal PR review, not attributed to PR #73.
 
-Current implementation audit (29 November 2026): candidate `81f6245` implements the inventory routes/store and UI. UI and guarded PostgreSQL assertions passed locally; see the [acceptance matrix](../../../traceability.md#follow-up-execution-and-acceptance-matrix). This is not release acceptance.
-
 ## Traceability and layer impact
 
 Requirements: FR-09; BR-01, BR-02, BR-06, BR-09; NFR-01, NFR-06, NFR-08, NFR-09. Dependencies: F-01, F-02, F-04, F-05 and SYS-01. No delete endpoints, bulk editing, scanning, uploads or reporting.
 
 | Layer | Classification | Reason |
 |---|---|---|
-| UI | Required change | Add Inventory to the existing Custodian workspace with distinct model/Asset forms, validation, confirmation, refresh and recovery states. |
+| UI | Required change | Provide dedicated Asset/Model list and form routes in the Custodian Inventory task with distinct model/Asset forms, validation, confirmation, refresh and recovery states. |
 | API | Required change | Add model/Asset list/create/update routes; use existing auth, Origin and CSRF middleware; expose no delete routes. |
 | Data | Required change | Reuse EquipmentModel/Asset and foreign keys; add only compatible constraints/indexes after existing records are inspected; no destructive migration. |
 
@@ -82,9 +82,4 @@ Models may be edited while Assets exist without breaking references. No model/As
 
 ## Definition of Done
 
-Q-04 inventory decisions formally confirmed; versioned contract/STS reviewed; API/UI/persistence integration implemented; authorization, validation, references, serviceability, retirement, concurrency and rollback PostgreSQL tests pass; regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded. No implementation or execution evidence is claimed now.
-
-
-### Sprint 3 WP-06 working-tree UI / STS
-
-The proposed inventory adapter has separate Asset and Model list, create and edit presentations. `wp06.pages.test.tsx`, `wp06.reference.test.tsx` and `f07.ui.test.tsx` cover form and reference-read behavior; guarded B-08 exercises inventory persistence and conflicts. Shared-shell owner review and final integrated acceptance remain pending.
+Q-04 inventory decisions formally confirmed; versioned contract/STS reviewed; API/UI/persistence integration implemented; authorization, validation, references, serviceability, retirement, concurrency and rollback PostgreSQL tests pass; regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded.

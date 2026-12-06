@@ -1,12 +1,12 @@
 # BorrowBase
 
-For current-candidate verification and final acceptance limitations, see the [WP-08 handoff](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md). Use `node scripts/e2e/startup-probe.mjs --baseline-no-artifacts` when screenshots and traces are not authorized; this guarded command still requires Docker and the pinned Playwright browser.
+Verification results and tested versions are recorded in [traceability](docs/traceability.md). Independent acceptance procedures and outstanding obligations are recorded in the [WP-08 handoff](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md).
 
 BorrowBase is a hypothetical KMUTT Computer Engineering equipment lending system built for CPE 334. It uses synthetic accounts and equipment data, not real university integrations.
 
 ## Features
 
-The integrated Sprint 3 candidate includes F-01–F-10 and the approved Lab 7 cancellation change. Implementation and automated evidence do not establish final independent acceptance; see the WP-08 handoff above.
+The integrated Sprint 3 candidate includes F-01–F-10 and the approved Lab 7 cancellation change.
 
 ### Implemented in Sprint 1
 
@@ -33,7 +33,7 @@ The integrated Sprint 3 candidate includes F-01–F-10 and the approved Lab 7 ca
 - **F-05/F-06:** returns, 168-hour due dates and derived overdue status.
 - **F-07/F-08:** inventory administration, catalog search/filtering and refresh after confirmed changes.
 - **F-09/F-10:** completed borrowing history and Custodian inventory reporting.
-- Task-based role navigation and responsive pages; independent UAT and human accessibility acceptance remain pending.
+- Task-based role navigation and responsive pages.
 
 The system currently uses synthetic accounts and equipment data for local development and testing. It is not connected to real university services.
 
@@ -187,14 +187,15 @@ This tree shows the current implementation only; planned architecture is not pre
 - [Software Requirements Specification](docs/srs.md)
 - [Feature inventory](docs/features.md)
 - [Requirements traceability](docs/traceability.md)
-- [F-01 authentication contract and verification evidence](docs/sprints/sprint-1/contracts/F-01-authentication.md)
+- [System-Level SDS](docs/system-sds.md)
+- Feature contracts: [F-01–F-04](docs/sprints/sprint-1/contracts/), [F-05–F-08](docs/sprints/sprint-2/contracts/), [F-09–F-10](docs/sprints/sprint-3/contracts/)
 - [SYS-01 database setup and integrity documentation](docs/sys01-database.md)
 - [Lab 5 implementation plan](docs/labs/lab-05/implementation-plan.md)
 - [Lab 5 deployment document](docs/labs/lab-05/deployment.md)
 
 ## Limitations
 
-- The repository-native Playwright baseline covers B-01–B-12; it does not replace independent UAT or human accessibility review. Final acceptance remains pending.
+- The repository-native Playwright baseline covers B-01–B-12; human acceptance is recorded separately in the handoff.
 - Local HTTP verification does not establish deployed HTTPS/Secure-cookie behavior or comprehensive production log secrecy. Production configuration requires an HTTPS origin.
 - Login limiting is process-local, not distributed.
-- Dependency-owner disposition remains open; the [WP-08 dependency exposure record](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#dependency-exposure) distinguishes the recorded runtime and build/test findings. Historical audits are not new measurements or accepted risks.
+- Recorded dependency exposure and owner dispositions are maintained in the [acceptance risk register](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#dependency-exposure).

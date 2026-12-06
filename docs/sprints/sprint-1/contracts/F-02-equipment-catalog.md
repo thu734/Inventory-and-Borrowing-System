@@ -1,21 +1,6 @@
 # F-02 — Equipment Catalog and Availability
 
-> **Q-02 Final Decision — 12 November 2026**
->
-> Confirmed by Member 2, the F-04 feature owner.
-> When a Custodian fulfills one BorrowRequest, competing PENDING
-> requests for the same Asset remain PENDING. They are not
-> automatically cancelled or fulfilled.
->
-> The Asset is unavailable while an active Loan exists.
-> Any later checkout must revalidate Asset eligibility.
->
-> This is the adopted Sprint 1 implementation policy.
-> Its behavior is verified by TEST-F04-07 using PostgreSQL.
-> This decision supersedes earlier draft references describing
-> Q-02 as awaiting Member 2 confirmation.
->
-Status: **implemented and integrated for Sprint 1; verification partial**. See [integrated verification](../evidence/Sprint-1-integration-verification.md) at `3710af0`; current UI/acceptance limits are recorded below.
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
 
 ## Traceability and scope
 
@@ -32,7 +17,7 @@ F-02 provides authenticated Borrower and Custodian list/detail views for physica
 - A `PENDING` `BorrowRequest` does not reserve an Asset.
 - F-02 passes the selected physical `assetId` to F-03. Display metadata is informational; the server revalidates availability when a request is submitted.
 - Q-01 rejects duplicate `PENDING` requests for the same Borrower/Asset pair, including concurrent submissions. F-03 owns enforcement of that request rule.
-- Q-02 implemented behavior retains competing requests `PENDING` after one is fulfilled; F-04 owns checkout transitions. Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. This supersedes the earlier pending-acknowledgement wording; it does not approve unrelated security/API decisions or full release acceptance.
+- Q-02 implemented behavior retains competing requests `PENDING` after one is fulfilled; F-04 owns checkout transitions. Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. See SRS Q-02 for the recorded decision.
 - Authentication, role and ownership decisions are enforced server-side.
 
 ## UI specification
@@ -61,10 +46,10 @@ The feature uses the `/api/v1` JSON convention and the shared F-01 authenticatio
 
 | Method/path | Required access | Required result |
 |---|---|---|
-| `GET /api/v1/assets` | Authenticated Borrower or Custodian; no query parameters | `200 {data:{items:AssetDTO[]}}`, ordered by `assetCode` ascending; an empty catalog returns `items:[]` |
+| `GET /api/v1/assets` | Authenticated Borrower or Custodian; F-08 defines list query parameters | `200 {data:{items:AssetDTO[]}}`, ordered by `assetCode` ascending; an empty catalog returns `items:[]` |
 | `GET /api/v1/assets/:id` | Authenticated Borrower or Custodian | `200 {data:AssetDTO}`; an unknown ID returns `404 NOT_FOUND` |
 
-For Sprint 1's small synthetic dataset, the list is not paginated and has no total-count field. The response projection must not expose passwords, session values or unrelated User fields. Unknown query parameters, malformed identifiers and unsupported bodies return safe 4xx responses. Database failures return a safe server error without SQL, stack traces or secrets.
+For the bounded synthetic dataset, the list is not paginated and has no total-count field. The response projection must not expose passwords, session values or unrelated User fields. Unknown query parameters, malformed identifiers and unsupported bodies return safe 4xx responses. Database failures return a safe server error without SQL, stack traces or secrets.
 
 Availability must be derived from current database state. F-02 must not accept client-supplied availability, borrower identity or role as authoritative. The F-03 handoff must carry the physical UUID `assetId`, not only an asset code or model identifier.
 
@@ -109,7 +94,7 @@ Tests use isolated disposable PostgreSQL databases for persistence fixtures. No 
 
 ### Detailed Software Test Specification (STS)
 
-The following cases specify F-02 verification. Executed API/PostgreSQL/component and selected browser results are recorded below; full accessibility/browser coverage is not claimed. Persistence tests use isolated PostgreSQL with synthetic fixtures.
+The following cases specify F-02 verification. F-08 extends list querying and confirmed-mutation refresh without changing Asset identity or detail permissions. Persistence tests use isolated PostgreSQL with synthetic fixtures.
 
 | Test ID / AC | Test Level | Preconditions | Action | Expected Result |
 |---|---|---|---|---|
@@ -119,12 +104,6 @@ The following cases specify F-02 verification. Executed API/PostgreSQL/component
 | TEST-F02-04 / AC-F02-04 | UI integration | Borrower is logged in; an available Asset exists | Select an Asset and open the borrowing request flow | The selected physical UUID is passed as assetId; model ID and assetCode cannot replace assetId. |
 | TEST-F02-05 / AC-F02-05 | API validation and integration | Empty catalog, unknown Asset ID, malformed UUID and simulated database failure | Request list/detail endpoints with these conditions | Empty list returns items=[]; invalid requests return safe 4xx errors; database failures return sanitized 5xx errors. |
 | TEST-F02-06 / AC-F02-06 | UI component and accessibility | Loading, empty, failed-response and narrow-screen scenarios | Navigate the catalog with mouse and keyboard | Loading, empty and error states are visible; controls have labels and keyboard focus; no horizontal overflow occurs. |
-
-### Executed verification and remaining limits
-
-[Integrated verification](../evidence/Sprint-1-integration-verification.md) records `backend/tests/f02.api.test.ts`, `backend/tests/f02.postgres.test.ts` (9 passing PostgreSQL cases) and `frontend/src/features/catalog/catalog.ui.test.tsx`, plus the real catalog-to-F-03 browser handoff at `3710af0`. Aggregate counts and exact commands belong to that report and are not new executions here.
-
-Known defect: immediately after F-04 checkout, the already-loaded catalog still shows Available until Refresh Equipment, although API/database availability is false. AC-F02-02 is verified for the server state matrix but not fully satisfied by immediate UI freshness. AC-F02-06 remains partial: sampled viewport/state checks passed; complete keyboard/accessibility and every real-browser state were not run. Keep the UI availability requirement unchanged; a code fix and re-verification are separate work. Team approval and final release acceptance are not implied.
 
 ## Product Definition of Done
 

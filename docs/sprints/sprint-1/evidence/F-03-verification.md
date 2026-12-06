@@ -71,9 +71,9 @@ The 31-test F-03 PostgreSQL suite verified persistence, no automatic Loan/reserv
 
 Test files:
 
-- [backend/tests/f03.postgres.test.ts](../../../backend/tests/f03.postgres.test.ts)
-- [backend/tests/f03.contract.red.test.ts](../../../backend/tests/f03.contract.red.test.ts)
-- [frontend/src/features/auth/f03.ui.test.tsx](../../../frontend/src/features/auth/f03.ui.test.tsx)
+- [backend/tests/f03.postgres.test.ts](../../../../backend/tests/f03.postgres.test.ts)
+- [backend/tests/f03.contract.red.test.ts](../../../../backend/tests/f03.contract.red.test.ts)
+- [frontend/src/features/auth/f03.ui.test.tsx](../../../../frontend/src/features/auth/f03.ui.test.tsx)
 
 ## Browser verification
 
@@ -106,3 +106,7 @@ Q-01 is approved, implemented and tested: duplicate PENDING requests for the sam
 Q-02 is the chosen Sprint 1 policy: when F-04 fulfills one request and creates the Loan, competing BorrowRequests remain `PENDING`; a PENDING request is not an Asset reservation. This requires Member 2 acknowledgement during F-04 integration. F-03 does not implement checkout or claim end-to-end F-04 integration.
 
 F-03 is ready for review with the browser limitations above disclosed.
+
+## Original RED execution
+
+Recorded red run: 7 November 2026, 13:48 Asia/Bangkok; command `npm run test -w backend -- tests/f03.contract.red.test.ts`. Result: **1 file failed, 3 tests failed, 0 passed**. Anonymous POST returned 404 instead of 401; authenticated request and Loan list GETs returned 404 instead of 200. F-01 login setup passed and no database was contacted. This historical run established the missing-route baseline before implementation.

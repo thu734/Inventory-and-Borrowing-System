@@ -1,22 +1,7 @@
 # BorrowBase — Software Requirements Specification
 
-WP-08 verification note: approved requirements below are unchanged. Current-candidate verification and acceptance limitations are recorded in [traceability](traceability.md#wp-08-current-candidate-reconciliation--5-december-2026) and the [WP-08 handoff](sprints/sprint-3/evidence/wp08-acceptance-handoff.md).
+Verification evidence is maintained in [traceability](traceability.md#current-verification-baseline); acceptance records are maintained in the [WP-08 handoff](sprints/sprint-3/evidence/wp08-acceptance-handoff.md).
 
-> **Q-02 Final Decision — 12 November 2026**
->
-> Confirmed by Member 2, the F-04 feature owner.
-> When a Custodian fulfills one BorrowRequest, competing PENDING
-> requests for the same Asset remain PENDING. They are not
-> automatically cancelled or fulfilled.
->
-> The Asset is unavailable while an active Loan exists.
-> Any later checkout must revalidate Asset eligibility.
->
-> This is the adopted Sprint 1 implementation policy.
-> Its behavior is verified by TEST-F04-07 using PostgreSQL.
-> This decision supersedes earlier draft references describing
-> Q-02 as awaiting Member 2 confirmation.
->
 ## 1. Introduction and System Context
 
 BorrowBase is the CPE Equipment Inventory and Borrowing Management System for a hypothetical KMUTT Computer Engineering Department lending service. This specification defines the whole product across three sprints for development, design review and verification.
@@ -57,7 +42,7 @@ Serviceability values are **SERVICEABLE**, **MAINTENANCE** and **RETIRED**. **AV
 - Advance reservations, separate/multistage approvals and renewals.
 - Scanning hardware, automated notifications, bulk import/export and complex analytics/external service integrations.
 
-### Planned after Sprint 1
+### Increment boundaries
 
 Returns, due/overdue behavior, inventory editing/search, completed history and reporting are included in S2/S3, not excluded from the product. Custodians record returns; Borrowers view their own resulting loan state/history. Containerization, CI/CD quality gates and durable GCP deployment are established through Lab 5 and retained in subsequent releases.
 
@@ -155,10 +140,10 @@ These assumptions define the course-project scenario and the conditions under wh
 | D-03 | Use BORROWER and CUSTODIAN roles, enforced by the backend together with record ownership. | Borrowers see only their own protected records; Custodians perform department checkout and later privileged operations. Hidden UI controls do not grant or enforce permission. | Agreed; S1, extended in S2/S3 |
 | D-04 | PENDING requests do not reserve equipment or establish priority. Different Borrowers may request the same available Asset. Reject a second PENDING request for the same Borrower/Asset pair, including concurrent submissions. | Prevents accidental duplicates while preserving non-reserving requests. Enforce the pending-pair rule transactionally and with a partial unique database index. A later request is permitted after fulfillment if the Asset is available again. | Agreed; Q-01 resolved; S1 |
 | D-05 | Custodian checkout is the borrowing authorization step; there is no separate approval state. Fulfill only the selected request and leave competing requests PENDING. | Checkout atomically creates one active Loan and makes the Asset unavailable. Competitors gain no priority and are not automatically cancelled, expired or fulfilled. After return, eligibility must be checked again. | Agreed; Q-02 resolved; S1 policy, S2 return regression |
-| D-06 | Use a modular monolith with React/TypeScript/Vite, Express/TypeScript, PostgreSQL/Prisma and npm workspaces. Use Vitest, Supertest and Testing Library for automated checks, plus Playwright-driven browser verification. | Supports one integrated UI → API → database workflow with independently testable modules. Browser verification does not imply a repository-native E2E suite. Detailed architecture belongs in the SDS. | Agreed architecture and verification approach |
+| D-06 | Use a modular monolith with React/TypeScript/Vite, Express/TypeScript, PostgreSQL/Prisma and npm workspaces. Use Vitest, Supertest and Testing Library for automated checks, plus Playwright-driven browser verification. | Supports one integrated UI → API → database workflow with independently testable modules. Shared architecture and the repository-native Playwright baseline are described in the SDS. | Agreed architecture and verification approach |
 | D-07 | Use the BorrowBase identity and Indigo #4F46E5, Sky Blue #87CEFA, Slate #475569 and Off-White #F8FAFC palette. | Provides consistent visual direction; labels, contrast, keyboard operation and responsive behavior still require verification. | Agreed design direction |
 | D-08 | Retain F-01–F-10 as the product feature allocation, with SYS-01/02 supporting database and delivery quality. | Preserves traceability across requirements, engineering contracts and the three-sprint plan. | Agreed; existing allocation retained |
-| D-09 | Use SERVICEABLE, MAINTENANCE and RETIRED serviceability states. Compute availability as SERVICEABLE with no active Loan; preserve referenced request, Asset and Loan relationships. | Availability is derived, not a separately editable status or stock counter. Database constraints protect historical references. Asset-code immutability, model-reassignment and retirement restrictions follow reviewed Q-04. | Agreed S1 foundation; S2 contract reviewed, implementation pending |
+| D-09 | Use SERVICEABLE, MAINTENANCE and RETIRED serviceability states. Compute availability as SERVICEABLE with no active Loan; preserve referenced request, Asset and Loan relationships. | Availability is derived, not a separately editable status or stock counter. Database constraints protect historical references. Asset-code immutability, model-reassignment and retirement restrictions follow reviewed Q-04. | Agreed S1 foundation; S2 policy reviewed in PR #73 |
 | D-10 | Introduce returns and due/overdue behavior in S2, followed by completed history and summaries in S3. | S1 checkout creates real Loans without speculative due dates. Apply the reviewed Q-03 policy and safe backfill before enabling due-date behavior for existing Loans. | Agreed sprint boundary; Q-03 reviewed in PR #73 |
 | D-11 | Use Argon2id password hashes, database-backed opaque sessions, an eight-hour absolute session lifetime and HttpOnly/SameSite=Lax cookies, with Secure under deployed HTTPS. Enforce exact Origin and session-bound CSRF checks on protected mutations. Use 401 for invalid authentication, 403 for forbidden access, 404 for missing/foreign-owner detail and 409 for domain conflicts. | Gives F-01–F-04 consistent security and error behavior without revealing private records. Parameter values and response schemas belong in the feature contracts. | Agreed S1 security/API conventions; this part of Q-04 is resolved |
 | D-12 | Serialize request creation and checkout on the physical Asset row. Checkout rechecks eligibility and atomically fulfills the request and creates exactly one active Loan. | Shared Asset-first locking and database uniqueness safeguards prevent competing checkouts; failures leave no partial writes. | Agreed; S1 |
@@ -171,8 +156,8 @@ Q-01 and Q-02 are retained as identifiers for existing cross-references, not as 
 |---|---|---|
 | Q-01 | Reject repeat/concurrent PENDING requests for the same Borrower/Asset pair; allow different Borrowers to request the same available Asset. See D-04 and BR-03. | Resolved for S1 |
 | Q-02 | Keep competing requests PENDING after checkout, without automatic fulfillment, cancellation, expiry or priority. Recheck eligibility before a later checkout. See D-05 and BR-10. | Confirmed by Member 2, November 12, 2026 (`e78dc65`); retain in S2 return regression |
-| Q-03 | Apply the reviewed 168-hour due period, strict overdue boundary, UTC persistence/Asia-Bangkok display and safe backfill of S1 Loans. | Confirmed in PR #73; implementation and migration verification pending. No due/overdue behavior is required in S1. |
-| Q-04 | Reviewed S2/S3 refinements: trim surrounding whitespace only for new asset-code input; nonblank/unique immutable codes that are not reused, without rewriting existing identifiers; no Asset model reassignment after any BorrowRequest or Loan history; retirement rejection during active Loans; case-insensitive substring search; exact AND filters; and reporting scope. Additional write bounds and local performance measurements are selected in F-07/NFR-05 on 28 November 2026. S1 serviceability, security and HTTP conventions are settled in D-09/D-11. | Selected policies confirmed in PR #73; implementation/verification pending. New input/interface/performance selections are subject to normal PR review; they are not historical PR #73 approvals. |
-| Q-05 | Confirm deployment constraints and resource access supplied through Lab 5. | Deferred to the team and lecturer/TA before finalizing deployment configuration; does not reopen settled S1 domain policies. |
+| Q-03 | Apply the reviewed 168-hour due period, strict overdue boundary, UTC persistence/Asia-Bangkok display and safe backfill of S1 Loans. | Confirmed in PR #73; introduced in S2. |
+| Q-04 | Reviewed S2/S3 refinements: trim surrounding whitespace only for new asset-code input; nonblank/unique immutable codes that are not reused, without rewriting existing identifiers; no Asset model reassignment after any BorrowRequest or Loan history; retirement rejection during active Loans; case-insensitive substring search; exact AND filters; and reporting scope. Additional write bounds and local performance measurements are selected in F-07/NFR-05 on 28 November 2026. S1 serviceability, security and HTTP conventions are settled in D-09/D-11. | Selected policies confirmed in PR #73. Later input/interface/performance selections retain their own contract review provenance. |
+| Q-05 | Confirm deployment constraints and resource access supplied through Lab 5. | Deployment configuration is defined in the operational runbook; release authorization does not reopen settled S1 domain policies. |
 
 Related documents: [feature inventory](features.md) and [requirements traceability](traceability.md).

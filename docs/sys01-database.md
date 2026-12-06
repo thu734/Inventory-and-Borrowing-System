@@ -2,38 +2,15 @@
 
 ## Scope
 
-SYS-01 provides the shared PostgreSQL/Prisma foundation for F-01 through F-04. It defines persistence and integrity only; it does not implement catalog, borrowing-request, or checkout endpoints.
+SYS-01 provides the shared PostgreSQL/Prisma foundation for F-01 through F-10. It defines persistence and integrity only; it does not implement catalog, borrowing-request, or checkout endpoints.
 
 The schema contains `User`, `Session`, `EquipmentModel`, `Asset`, `BorrowRequest`, and `Loan`. Availability is derived from `Asset.serviceability` and the absence of an active Loan. An active Loan has `returnedAt IS NULL`.
 
 ## Setup
 
-Requirements: Node 24, npm, and an isolated PostgreSQL database.
+Use the [README](../README.md) for locked installation (`npm ci`), configuration, explicit migrations/seed and the guarded full PostgreSQL runner. Host commands require Node >=24.14.0 <25; Docker setup has its own prerequisites. Use only development or owned disposable databases. Seed values are supplied privately through ignored local configuration; existing identities and transactions are preserved.
 
-```bash
-cp .env.example .env
-npm install
-npm run db:generate
-npm run db:migrate
-export SEED_BORROWER_PASSWORD='local-borrower-password'
-export SEED_CUSTODIAN_PASSWORD='local-custodian-password'
-npm run db:seed
-```
-
-Set `DATABASE_URL` to the isolated database before running these commands. Put it and both seed passwords in the ignored local `.env` file, or export them in the shell. The seed is idempotent and uses synthetic accounts:
-
-- `borrower@example.test` / `SEED_BORROWER_PASSWORD`
-- `custodian@example.test` / `SEED_CUSTODIAN_PASSWORD`
-
-These credentials are for local synthetic data only. Do not commit `.env`.
-
-## Verification
-
-```bash
-SYS01_TEST_DATABASE=true npm run test:db
-```
-
-The database test suite requires `DATABASE_URL` and `SYS01_TEST_DATABASE=true`. It refuses database names that do not begin with `borrowbase_sys01`, applies against a database that has already received the committed migration, and cleans up only its own generated fixtures. It verifies relationship persistence, composite Loan/request consistency, repeated-seed preservation, and exclusive active Loans.
+Foundation assertions, seed-preservation tests and migration tests use different setup requirements. The guarded runner provisions their separate databases and cleans only its owned resources; `npm run test:db` is not a substitute for that full lifecycle. Actual outcomes and versions are recorded in [traceability](traceability.md).
 
 ## Shared interfaces
 
@@ -41,6 +18,8 @@ F-01 consumes `User.normalizedEmail`, `User.displayName`, `User.passwordHash`, `
 
 The partial unique index `Loan_one_active_per_asset` enforces at most one active Loan per Asset. The composite Loan foreign key also requires the Loan borrower and asset to match its BorrowRequest. Checkout must still perform an atomic domain transaction and translate a uniqueness conflict into its approved safe conflict response.
 
-## Dependency audit
+<a id="dependency-audit"></a>
 
-The current Prisma 6.19.3 dependency tree has three high-severity audit findings: `prisma` directly depends on `@prisma/config`, which depends on `deepmerge-ts`. The advisory concerns stack exhaustion on recursive object graphs. npm proposes Prisma 7.10.1, a major upgrade; no automatic or breaking upgrade is applied here. Reassess this dependency separately with Prisma compatibility testing.
+## Dependency exposure
+
+Recorded runtime/build dependency exposure and owner dispositions are maintained in the [acceptance record](sprints/sprint-3/evidence/wp08-acceptance-handoff.md#dependency-exposure). Historical audit results are not current measurements.
