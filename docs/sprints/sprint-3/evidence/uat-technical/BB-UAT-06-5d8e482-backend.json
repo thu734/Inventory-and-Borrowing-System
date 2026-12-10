@@ -1,0 +1,25 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant API verification; no human acceptance decision",
+  "BB-UAT-05FinalSRequests": [
+    {
+      "id": "18dc924d-cde9-42b6-a02d-2d9d6dd1df64",
+      "status": "CANCELLED"
+    },
+    {
+      "id": "4e0e525a-0810-4392-af4a-6c73b9eeb1b1",
+      "status": "PENDING"
+    }
+  ],
+  "BB-UAT-06": {
+    "actor": "borrower@example.test",
+    "requestId": "4e0e525a-0810-4392-af4a-6c73b9eeb1b1",
+    "httpStatus": 403,
+    "errorCode": "FORBIDDEN",
+    "validCsrfTokenUsed": true
+  },
+  "domainUnchanged": true,
+  "beforeDomainDigest": "561de701fa90034f6a7af7c8bead47c33b64cfd762f133ebff4128cdff06b5e5",
+  "afterDomainDigest": "561de701fa90034f6a7af7c8bead47c33b64cfd762f133ebff4128cdff06b5e5",
+  "SLoanCount": 0
+}

@@ -1,0 +1,26 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting technical checks, not tester confirmation",
+  "requestId": "18dc924d-cde9-42b6-a02d-2d9d6dd1df64",
+  "cancelledAt": "2026-12-10T11:43:23.865",
+  "results": [
+    {
+      "actor": "borrower@example.test",
+      "operation": "repeat cancellation",
+      "httpStatus": 409,
+      "errorCode": "REQUEST_NOT_PENDING"
+    },
+    {
+      "actor": "custodian@example.test",
+      "operation": "checkout cancelled request",
+      "httpStatus": 409,
+      "errorCode": "REQUEST_NOT_PENDING"
+    }
+  ],
+  "domainUnchanged": true,
+  "beforeDomainDigest": "cf5807f89cf668bc565b4c9972c8229e1dfd70971c4eb09a245bda13c327b619",
+  "afterDomainDigest": "cf5807f89cf668bc565b4c9972c8229e1dfd70971c4eb09a245bda13c327b619",
+  "SServiceability": "SERVICEABLE",
+  "SLoanCount": 0,
+  "SPendingCount": 0
+}

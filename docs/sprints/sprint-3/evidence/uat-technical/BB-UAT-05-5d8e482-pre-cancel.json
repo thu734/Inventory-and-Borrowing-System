@@ -1,0 +1,24 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting API verification, not human acceptance",
+  "phase": "before owner cancellation",
+  "results": [
+    {
+      "actor": "borrower-b@example.test",
+      "httpStatus": 404,
+      "expectedStatus": 404,
+      "errorCode": "NOT_FOUND"
+    },
+    {
+      "actor": "custodian@example.test",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    }
+  ],
+  "domainUnchanged": true,
+  "beforeDomainDigest": "0ecc7487d166400cf0d8580503d39302590df3ae6fc2b719a51c575fa96f209f",
+  "afterDomainDigest": "0ecc7487d166400cf0d8580503d39302590df3ae6fc2b719a51c575fa96f209f",
+  "requestId": "18dc924d-cde9-42b6-a02d-2d9d6dd1df64",
+  "requestStatus": "PENDING"
+}
