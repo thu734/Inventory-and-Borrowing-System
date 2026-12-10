@@ -72,6 +72,7 @@ export function RequestsPage({integrated, task, filter, setFilter, busy, loading
                 <article
                   className={`custodian-card${!detailId && onNavigate ? ' custodian-summary' : ''}`}
                   key={item.id}
+                  data-testid={`request-${item.id}`}
                 >
                   <div className="custodian-card-header">
                     <div>
@@ -251,7 +252,7 @@ export function LoansPage({integrated, task, detailId, loading, loadError, loans
         {!loading && !loadError && loans.length > 0 && (
           <ul className="custodian-loan-list">
             {loans.filter(loan => !detailId || loan.id === detailId).map(loan => (
-              <li key={loan.id} className="custodian-loan" data-loan-status={typeof loan.overdue === 'boolean' ? (loan.overdue ? 'overdue' : 'active') : undefined}>
+              <li key={loan.id} data-testid={`loan-${loan.id}`} className="custodian-loan" data-loan-status={typeof loan.overdue === 'boolean' ? (loan.overdue ? 'overdue' : 'active') : undefined}>
                 <div className="custodian-card-header">
                   <div>
                     <h4>{loan.asset.assetCode}</h4>
