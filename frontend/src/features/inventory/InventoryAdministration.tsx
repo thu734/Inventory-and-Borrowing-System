@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { request, ApiError } from '../../lib/api-client';
 import { useAuth } from '../auth/AuthProvider';
+import { CheckoutDialog } from '../custodian/CheckoutDialog';
 import './inventory.css';
 interface Model {
   id: string;
@@ -287,9 +288,9 @@ export function InventoryAdministration({
   } | null>(null);
   const generation = useRef(0),
     inFlight = useRef(false),
-    confirm = useRef<HTMLButtonElement>(null),
     alert = useRef<HTMLParagraphElement>(null);
-  const retireTrigger = useRef<HTMLButtonElement | null>(null),
+  const retireTrigger = useRef<HTMLElement | null>(null),
+    restoreRetireFocus = useRef(false),
     status = useRef<HTMLParagraphElement>(null);
   async function load(reconcile = false) {
     const version = ++generation.current;
@@ -330,10 +331,21 @@ export function InventoryAdministration({
       generation.current++;
     };
   }, [active, visible]);
-  useEffect(() => { if (!visible && !inFlight.current) setRetire(null); }, [visible]);
   useEffect(() => {
-    if (visible && retire) confirm.current?.focus();
-  }, [retire]);
+    if (!inFlight.current) setRetire(null);
+  }, [visible, page?.kind, page && 'id' in page ? page.id : undefined]);
+  useEffect(() => {
+    if (!retire && restoreRetireFocus.current) {
+      restoreRetireFocus.current = false;
+      const trigger = retireTrigger.current;
+      if (visible && trigger?.isConnected && !trigger.closest('[hidden]')) trigger.focus();
+    }
+  }, [retire, visible]);
+  function cancelRetirement() {
+    if (inFlight.current) return;
+    restoreRetireFocus.current = true;
+    setRetire(null);
+  }
   useEffect(() => {
     if (visible && error) alert.current?.focus();
   }, [error]);
@@ -376,6 +388,7 @@ export function InventoryAdministration({
       if (page && submittedNavigation === navigationGeneration.current) onNavigate?.({ kind: key.includes('model') ? 'models' : 'assets' });
       return true;
     } catch (e) {
+      setRetire(null);
       if (e instanceof ApiError && e.status === 401) retry();
       const unknown =
         !(e instanceof ApiError) ||
@@ -412,14 +425,33 @@ export function InventoryAdministration({
       <h3 id="inventory-heading" tabIndex={-1}>
         Inventory Administration
       </h3>
-      {page && <nav aria-label="Inventory sections"><button type="button" onClick={() => onNavigate?.({ kind: 'assets' })}>Physical Assets</button><button type="button" onClick={() => onNavigate?.({ kind: 'models' })}>Equipment Models</button></nav>}
+      {page && (
+        <nav className="inventory-section-nav" aria-label="Inventory sections">
+          <button
+            type="button"
+            className="custodian-button"
+            aria-current={page.kind.startsWith('asset') ? 'true' : undefined}
+            onClick={() => onNavigate?.({ kind: 'assets' })}
+          >
+            Physical Assets
+          </button>
+          <button
+            type="button"
+            className="custodian-button"
+            aria-current={page.kind.startsWith('model') ? 'true' : undefined}
+            onClick={() => onNavigate?.({ kind: 'models' })}
+          >
+            Equipment Models
+          </button>
+        </nav>
+      )}
       <p>
         Models describe equipment types. Each Asset is one tagged physical unit. Availability is
         calculated from serviceability and active Loans.
       </p>
       <button
         type="button"
-        className="custodian-button"
+        className="secondary-button"
         disabled={!!pending || loading}
         onClick={() => void load(true)}
       >
@@ -478,7 +510,7 @@ export function InventoryAdministration({
           cancel={() => { setAssetDrafts(previous => { const next = { ...previous }; delete next[draftAsset.id]; return next; }); if (page) onNavigate?.({ kind: 'assets' }); else setEditAsset(undefined); }}
           save={(body) => {
             if (body.serviceability === 'RETIRED') {
-              retireTrigger.current = document.activeElement as HTMLButtonElement;
+              retireTrigger.current = document.activeElement as HTMLElement;
               setRetire({ asset: draftAsset, body });
               return Promise.resolve(false);
             }
@@ -490,7 +522,7 @@ export function InventoryAdministration({
       {page && loaded && ((page.kind === 'asset-edit' && !pageAsset) || (page.kind === 'model-edit' && !pageModel)) && <p role="alert">Record not found. Refresh Inventory to retry.</p>}
       <div hidden={!!page && page.kind !== 'models'}>
       <h4>Equipment Models</h4>
-      {page && <button type="button" onClick={() => onNavigate?.({ kind: 'model-new' })}>Add Model</button>}
+      {page && <button type="button" className="custodian-primary" onClick={() => onNavigate?.({ kind: 'model-new' })}>Add Model</button>}
       {loaded && !models.length && <p>No Models yet.</p>}
       <ul className="inventory-list">
         {models.map((m) => (
@@ -500,6 +532,7 @@ export function InventoryAdministration({
             {m.description && <p>{m.description}</p>}
             <button
               type="button"
+              className="custodian-button"
               disabled={blocked}
               onClick={() => {
                 if (page) { onNavigate?.({ kind: 'model-edit', id: m.id }); return; }
@@ -515,7 +548,7 @@ export function InventoryAdministration({
       </div>
       <div hidden={!!page && page.kind !== 'assets'}>
       <h4>Tagged Assets</h4>
-      {page && <button type="button" onClick={() => onNavigate?.({ kind: 'asset-new' })}>Add Asset</button>}
+      {page && <button type="button" className="custodian-primary" onClick={() => onNavigate?.({ kind: 'asset-new' })}>Add Asset</button>}
       {loaded && !assets.length && <p>No Assets yet.</p>}
       <ul className="inventory-list">
         {assets.map((a) => (
@@ -528,6 +561,7 @@ export function InventoryAdministration({
             <p>{a.available ? 'Available' : 'Unavailable'}</p>
             <button
               type="button"
+              className="custodian-button"
               disabled={blocked}
               onClick={() => {
                 if (page) { onNavigate?.({ kind: 'asset-edit', id: a.id }); return; }
@@ -539,6 +573,7 @@ export function InventoryAdministration({
             </button>
             <button
               type="button"
+              className="custodian-button inventory-danger"
               disabled={blocked || a.serviceability === 'RETIRED'}
               onClick={(e) => {
                 retireTrigger.current = e.currentTarget;
@@ -552,32 +587,37 @@ export function InventoryAdministration({
       </ul>
       </div>
       {retire && (
-        <div role="group" aria-label={`Retire ${retire.asset.assetCode}?`}>
+        <CheckoutDialog
+          visible={active && visible}
+          busy={!!pending}
+          label={`Retire ${retire.asset.assetCode}?`}
+          onCancel={cancelRetirement}
+        >
           <p>
-            Retire {retire.asset.assetCode} ({retire.asset.modelName})? An active Loan prevents
-            retirement. Records will be retained.
+            Retire {retire.asset.assetCode} ({retire.asset.modelName})? This makes the Asset
+            unavailable for future borrowing. An active Loan prevents retirement. Historical
+            records will be retained.
           </p>
           <button
             type="button"
-            ref={confirm}
+            className="custodian-button"
+            data-safe-action
+            disabled={!!pending}
+            onClick={cancelRetirement}
+          >
+            Keep Asset
+          </button>
+          <button
+            type="button"
+            className="custodian-button inventory-danger inventory-danger-confirm"
             disabled={blocked}
             onClick={() =>
               void mutate(`/assets/${retire.asset.id}`, retire.body, 'retire', 'PATCH')
             }
           >
-            Confirm retirement
+            {pending === 'retire' ? 'Retiring…' : 'Confirm retirement'}
           </button>
-          <button
-            type="button"
-            disabled={blocked}
-            onClick={() => {
-              setRetire(null);
-              retireTrigger.current?.focus();
-            }}
-          >
-            Keep Asset
-          </button>
-        </div>
+        </CheckoutDialog>
       )}
     </section>
   );

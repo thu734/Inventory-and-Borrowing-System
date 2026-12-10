@@ -28,6 +28,7 @@ export interface CustodianRequest {
   status: RequestStatus;
   createdAt: string;
   fulfilledAt: string | null;
+  cancelledAt?: string | null;
   asset: CustodianAsset;
 }
 
@@ -263,14 +264,17 @@ export function CustodianWorkspace({ onCheckout, onReturned, onInventoryChanged,
         <div>
           <h2 id="custodian-heading">{integrated ? task === 'inventory' ? 'Inventory Administration' : task === 'history' ? 'Completed History' : task === 'loans' ? 'Loan operations' : 'Request operations' : 'Custodian Workspace'}</h2>
           <p>
-            Review borrowing requests, check out equipment
-            and monitor active Loans.
+            {task === 'loans'
+              ? 'Monitor active and overdue loans, and process equipment returns.'
+              : task === 'requests'
+                ? 'Review borrowing requests and check out available equipment.'
+                : 'Review borrowing requests, check out equipment and monitor active Loans.'}
           </p>
         </div>
 
         <button
           type="button"
-          className="custodian-button"
+          className="secondary-button"
           onClick={refresh}
           disabled={busy || loading}
         >
