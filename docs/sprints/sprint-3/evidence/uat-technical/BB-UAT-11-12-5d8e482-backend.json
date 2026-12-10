@@ -1,0 +1,242 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant technical verification; human results recorded separately",
+  "databaseReport": {
+    "totalAssets": 10,
+    "availableAssets": 6,
+    "activeLoans": 2,
+    "overdueLoans": 1,
+    "byCategory": [
+      {
+        "category": "Computers",
+        "count": 1
+      },
+      {
+        "category": "Embedded",
+        "count": 1
+      },
+      {
+        "category": "WP08 UAT",
+        "count": 8
+      }
+    ],
+    "byServiceability": {
+      "SERVICEABLE": 8,
+      "MAINTENANCE": 2,
+      "RETIRED": 0
+    }
+  },
+  "apiReport": {
+    "totalAssets": 10,
+    "byCategory": [
+      {
+        "category": "Computers",
+        "count": 1
+      },
+      {
+        "category": "Embedded",
+        "count": 1
+      },
+      {
+        "category": "WP08 UAT",
+        "count": 8
+      }
+    ],
+    "byServiceability": {
+      "SERVICEABLE": 8,
+      "MAINTENANCE": 2,
+      "RETIRED": 0
+    },
+    "availableAssets": 6,
+    "activeLoans": 2,
+    "overdueLoans": 1
+  },
+  "exactReportMatch": true,
+  "checks": [
+    {
+      "check": "anonymous report denial",
+      "httpStatus": 401,
+      "expectedStatus": 401,
+      "errorCode": "UNAUTHENTICATED"
+    },
+    {
+      "check": "anonymous history denial",
+      "httpStatus": 401,
+      "expectedStatus": 401,
+      "errorCode": "UNAUTHENTICATED"
+    },
+    {
+      "check": "anonymous return denial",
+      "httpStatus": 401,
+      "expectedStatus": 401,
+      "errorCode": "UNAUTHENTICATED"
+    },
+    {
+      "check": "anonymous inventory mutation denial",
+      "httpStatus": 401,
+      "expectedStatus": 401,
+      "errorCode": "UNAUTHENTICATED"
+    },
+    {
+      "check": "borrower@example.test report denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower@example.test own history",
+      "httpStatus": 200,
+      "expectedStatus": 200,
+      "errorCode": null
+    },
+    {
+      "check": "borrower@example.test custodian history denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower@example.test return role denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower@example.test inventory mutation role denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower@example.test active C detail",
+      "httpStatus": 200,
+      "expectedStatus": 200,
+      "errorCode": null
+    },
+    {
+      "check": "borrower-b@example.test report denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower-b@example.test own history",
+      "httpStatus": 200,
+      "expectedStatus": 200,
+      "errorCode": null
+    },
+    {
+      "check": "borrower-b@example.test custodian history denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower-b@example.test return role denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower-b@example.test inventory mutation role denial",
+      "httpStatus": 403,
+      "expectedStatus": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "check": "borrower-b@example.test active C detail",
+      "httpStatus": 404,
+      "expectedStatus": 404,
+      "errorCode": "NOT_FOUND"
+    },
+    {
+      "check": "B missing Loan comparison",
+      "httpStatus": 404,
+      "expectedStatus": 404,
+      "errorCode": "NOT_FOUND"
+    },
+    {
+      "check": "Custodian report",
+      "httpStatus": 200,
+      "expectedStatus": 200,
+      "errorCode": null
+    },
+    {
+      "check": "report rejects query",
+      "httpStatus": 400,
+      "expectedStatus": 400,
+      "errorCode": "INVALID_INPUT"
+    },
+    {
+      "check": "Custodian department history",
+      "httpStatus": 200,
+      "expectedStatus": 200,
+      "errorCode": null
+    }
+  ],
+  "roleHistories": {
+    "borrower@example.test": [
+      {
+        "id": "dfecb1b3-2a25-4147-b0a0-9cb9507932fe",
+        "assetCode": "WP08-UAT-R",
+        "returnedAt": "2026-12-10T12:00:29.842Z",
+        "returnedBy": {
+          "id": "d3bad968-1266-4416-b662-adbf77d3db43",
+          "displayName": "Demo Custodian"
+        }
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "assetCode": "WP08-UAT-H1",
+        "returnedAt": "2026-12-05T10:31:05.669Z",
+        "returnedBy": null
+      }
+    ],
+    "borrower-b@example.test": [
+      {
+        "id": "40000000-0000-4000-8000-000000000003",
+        "assetCode": "WP08-UAT-H2",
+        "returnedAt": "2026-12-05T10:31:05.669Z",
+        "returnedBy": {
+          "id": "d3bad968-1266-4416-b662-adbf77d3db43",
+          "displayName": "Demo Custodian"
+        }
+      }
+    ],
+    "custodian@example.test": [
+      {
+        "id": "dfecb1b3-2a25-4147-b0a0-9cb9507932fe",
+        "assetCode": "WP08-UAT-R",
+        "returnedAt": "2026-12-10T12:00:29.842Z",
+        "returnedBy": {
+          "id": "d3bad968-1266-4416-b662-adbf77d3db43",
+          "displayName": "Demo Custodian"
+        }
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000003",
+        "assetCode": "WP08-UAT-H2",
+        "returnedAt": "2026-12-05T10:31:05.669Z",
+        "returnedBy": {
+          "id": "d3bad968-1266-4416-b662-adbf77d3db43",
+          "displayName": "Demo Custodian"
+        }
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "assetCode": "WP08-UAT-H1",
+        "returnedAt": "2026-12-05T10:31:05.669Z",
+        "returnedBy": null
+      }
+    ]
+  },
+  "domainUnchanged": true,
+  "beforeDomainDigest": "9d7376b7f09e2137686a7fbba8c85cf562cd6930018504ab032b5e88bdcb51ac",
+  "afterDomainDigest": "9d7376b7f09e2137686a7fbba8c85cf562cd6930018504ab032b5e88bdcb51ac",
+  "notExecuted": [
+    "app restart",
+    "human report refresh following new writes",
+    "fault injection",
+    "concurrency/performance/regression reruns"
+  ]
+}

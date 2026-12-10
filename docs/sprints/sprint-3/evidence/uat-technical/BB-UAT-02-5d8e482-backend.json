@@ -1,0 +1,26 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant technical API verification; not human acceptance",
+  "unavailableRequests": [
+    {
+      "asset": "WP08-UAT-M",
+      "httpStatus": 409,
+      "errorCode": "ASSET_UNAVAILABLE"
+    },
+    {
+      "asset": "WP08-UAT-L",
+      "httpStatus": 409,
+      "errorCode": "ASSET_UNAVAILABLE"
+    }
+  ],
+  "beforeDomainDigest": "52438733c66e82554c9f46b685d0a43f4e560c290a50f4788166ca132508f84d",
+  "afterDomainDigest": "52438733c66e82554c9f46b685d0a43f4e560c290a50f4788166ca132508f84d",
+  "domainUnchanged": true,
+  "BB-UAT-03StartingAsset": {
+    "assetCode": "WP08-UAT-S",
+    "id": "20000000-0000-4000-8000-000000000001",
+    "serviceability": "SERVICEABLE",
+    "activeLoans": 0,
+    "pendingRequests": 0
+  }
+}

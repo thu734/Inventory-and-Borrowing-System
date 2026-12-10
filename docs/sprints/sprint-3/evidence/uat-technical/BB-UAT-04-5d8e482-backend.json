@@ -1,0 +1,18 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting API check; separate from tester browser submission",
+  "httpStatus": 409,
+  "errorCode": "DUPLICATE_PENDING_REQUEST",
+  "message": "You already have a pending request for this asset.",
+  "beforeDomainDigest": "0ecc7487d166400cf0d8580503d39302590df3ae6fc2b719a51c575fa96f209f",
+  "afterDomainDigest": "0ecc7487d166400cf0d8580503d39302590df3ae6fc2b719a51c575fa96f209f",
+  "domainUnchanged": true,
+  "SRequestCount": 1,
+  "SRequests": [
+    {
+      "id": "18dc924d-cde9-42b6-a02d-2d9d6dd1df64",
+      "status": "PENDING"
+    }
+  ],
+  "SLoanCount": 0
+}

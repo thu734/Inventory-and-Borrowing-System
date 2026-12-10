@@ -1,0 +1,22 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "executedUtc": "2026-12-10T12:28:45.530801+00:00",
+  "origin": "assistant targeted technical persistence verification; not independent human UAT",
+  "restartedContainer": "wp08mac-9d22c3d5ece76537-app-1",
+  "startedAtBefore": "2026-12-10T10:52:34.516457763Z",
+  "startedAtAfter": "2026-12-10T12:28:43.027756752Z",
+  "appRestarted": true,
+  "domainUnchanged": true,
+  "beforeDomainDigest": "9d7376b7f09e2137686a7fbba8c85cf562cd6930018504ab032b5e88bdcb51ac",
+  "afterDomainDigest": "9d7376b7f09e2137686a7fbba8c85cf562cd6930018504ab032b5e88bdcb51ac",
+  "allRoleHistoryAndReportUnchanged": true,
+  "historyCounts": {
+    "borrower@example.test": 2,
+    "borrower-b@example.test": 1,
+    "custodian@example.test": 3
+  },
+  "historyAndReportDigestBefore": "f9e03800468b38e2f961b0c91039650ceba55ca3c52c58e5fd88897a1d336d54",
+  "historyAndReportDigestAfter": "f9e03800468b38e2f961b0c91039650ceba55ca3c52c58e5fd88897a1d336d54",
+  "readyHttpStatus": 200,
+  "databaseRestarted": false
+}

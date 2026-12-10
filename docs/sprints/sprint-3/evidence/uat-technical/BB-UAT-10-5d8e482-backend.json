@@ -1,0 +1,30 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting API verification, distinct from human UI results",
+  "adminAsset": {
+    "id": "bed48b71-a9ae-49d5-802a-20ba2e4ea465",
+    "assetCode": "WP08-UAT-ADMIN-01",
+    "equipmentModelId": "00b195e7-1505-4d45-9061-e8fd20d92750",
+    "serviceability": "SERVICEABLE"
+  },
+  "adminAssetCount": 1,
+  "rejectedUpdates": [
+    {
+      "asset": "WP08-UAT-R",
+      "operation": "historical model reassignment",
+      "httpStatus": 409,
+      "errorCode": "ASSET_MODEL_IMMUTABLE",
+      "expectedCode": "ASSET_MODEL_IMMUTABLE"
+    },
+    {
+      "asset": "WP08-UAT-C",
+      "operation": "retire active-loaned Asset",
+      "httpStatus": 409,
+      "errorCode": "ACTIVE_LOAN_RESTRICTION",
+      "expectedCode": "ACTIVE_LOAN_RESTRICTION"
+    }
+  ],
+  "domainUnchanged": true,
+  "beforeDomainDigest": "9d7376b7f09e2137686a7fbba8c85cf562cd6930018504ab032b5e88bdcb51ac",
+  "afterDomainDigest": "9d7376b7f09e2137686a7fbba8c85cf562cd6930018504ab032b5e88bdcb51ac"
+}
