@@ -10,6 +10,35 @@ const loan = { id: loanId, borrowRequestId: loanId, asset, checkedOutAt: '2026-1
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(status < 400 ? { data } : { error: { message: data } }), { status });
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
 
+it('TEST-F02-04 selects a physical Asset and posts its UUID through the complete request workflow', async () => {
+  const otherId = '61f81203-9156-4be0-8488-e72fdc734301';
+  const other = { ...asset, id: otherId, assetCode: 'OTHER-2' };
+  window.history.replaceState(null, '', '/#/equipment');
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/auth/me')) return reply({ user: { id: 'b', displayName: 'Borrower', role: 'BORROWER' }, csrfToken: 'csrf' });
+    if (path === '/api/v1/assets') return reply({ items: [asset, other] });
+    if (path === `/api/v1/assets/${otherId}`) return reply(other);
+    if (path === '/api/v1/borrow-requests' && init?.method === 'POST') return reply({ id: loanId, status: 'PENDING', createdAt: loan.checkedOutAt, asset: other }, 201);
+    if (path === '/api/v1/me/borrow-requests') return reply({ items: [] });
+    throw new Error(`Unexpected path ${path}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AuthProvider><App /></AuthProvider>);
+  const card = (await screen.findByText('OTHER-2')).closest('li');
+  expect(card).not.toBeNull();
+  fireEvent.click(within(card!).getByRole('link', { name: 'View Details' }));
+  expect(await screen.findByRole('link', { name: 'Request equipment' })).toHaveAttribute('href', `#/equipment/${otherId}/request`);
+  fireEvent.click(screen.getByRole('link', { name: 'Request equipment' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Submit request' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1));
+  const writes = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(String(writes[0][0])).toBe('/api/v1/borrow-requests');
+  expect(JSON.parse(writes[0][1]?.body as string)).toEqual({ assetId: otherId });
+  expect(fetcher.mock.calls.some(([path]) => String(path) === `/api/v1/assets/${otherId}`)).toBe(true);
+});
+
 it('loads selected UUID from the server and ignores forged request labels', async () => {
   window.history.replaceState(null, '', `/#request?assetId=${assetId}&assetCode=FORGED&modelName=FAKE`);
   const fetcher = vi.fn(async (input: RequestInfo | URL) => {

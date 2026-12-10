@@ -1,13 +1,13 @@
 # F-08 — Catalog Search and Filtering
 
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
+
 - Contract version: 0.2
 - STS version: 0.2
 - Revision date: 2026-11-24
 - Author: Thu Thu Wai - 3486
 - Reviewer: MoeD3482; approved baseline `b54f722` in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73), 26 November 2026 (Asia/Bangkok)
-Historical approval status: baseline contract/STS approved in PR #73; at that time it was not implemented and tests were not executed. Current clarifications are the selected implementation baseline, subject to normal PR review.
-
-Current implementation audit (29 November 2026): candidate `81f6245` implements catalog queries and UI filtering. Memory API, UI and PostgreSQL filter assertions passed locally; see the [acceptance matrix](../../../traceability.md#follow-up-execution-and-acceptance-matrix) for limits. This is not release acceptance.
+Historical approval status: baseline contract/STS approved in PR #73; at that time it was not implemented and tests were not executed. Subsequent clarifications retain their own review history.
 
 ## Traceability and layer impact
 
@@ -16,7 +16,7 @@ Requirements: FR-10; BR-02, BR-06; NFR-01, NFR-06, NFR-08, NFR-09. Dependencies:
 | Layer | Classification | Reason |
 |---|---|---|
 | UI | Required change | Add labeled search/category/availability controls, clear/reset, loading/empty/error/retry and committed-state refresh. |
-| API | Required modification | Extend existing authenticated `GET /api/v1/assets`, which currently rejects query parameters; preserve no-query behavior. |
+| API | Required modification | Extend existing authenticated `GET /api/v1/assets`, which rejects unsupported query parameters; preserve no-query behavior. |
 | Data | No change required | Use existing model/Asset fields and derived availability; no search-specific schema. |
 
 ## API and UI contract
@@ -25,7 +25,7 @@ Requirements: FR-10; BR-02, BR-06; NFR-01, NFR-06, NFR-08, NFR-09. Dependencies:
 
 The existing authenticated `GET /api/v1/assets/:id` detail route remains unchanged and continues rejecting query parameters. Borrowers and Custodians retain the same catalog permission; anonymous is 401. Results use the existing Asset DTO and server-derived availability.
 
-UI clear/reset returns to no-query results. Valid no-match queries return 200 with an empty collection and explicit empty message. After committed checkout, return or inventory mutation, an already-mounted catalog refetches and updates its visible availability/results without manual refresh or remount. This is planned behavior: the existing stale-catalog defect remains unresolved in the accepted Lab 7 implementation. Uncertain mutations do not claim success or auto-repeat. Controls are labeled, keyboard-operable, visibly focused and responsive.
+UI clear/reset returns to no-query results. Valid no-match queries return 200 with an empty collection and explicit empty message. After committed checkout, return or inventory mutation, an already-mounted catalog refetches and updates its visible availability/results without manual refresh or remount. Uncertain mutations do not claim success or auto-repeat. Controls are labeled, keyboard-operable, visibly focused and responsive.
 
 ## Acceptance criteria and STS
 
@@ -55,4 +55,4 @@ UI clear/reset returns to no-query results. Valid no-match queries return 200 wi
 
 ## Definition of Done
 
-Q-04 query decisions formally confirmed; versioned contract/STS reviewed; existing catalog endpoint/UI extended without schema change; API/PostgreSQL/UI/regression tests, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded. No implementation or execution evidence is claimed now.
+Q-04 query decisions formally confirmed; versioned contract/STS reviewed; existing catalog endpoint/UI extended without schema change; API/PostgreSQL/UI/regression tests, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded.

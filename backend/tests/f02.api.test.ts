@@ -1,5 +1,5 @@
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp, finishApp } from '../src/app.ts';
 import { hashPassword } from '../src/modules/auth/credentials.ts';
@@ -81,5 +81,19 @@ describe('F-02 Equipment Catalog API', () => {
 
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('TEST-F02-05: sanitizes a catalog database failure without false success', async () => {
+    const failing = vi.spyOn(catalog, 'list').mockRejectedValueOnce(new Error('private SQL synthetic-secret stack-detail'));
+    try {
+      const response = await agent.get('/api/v1/assets');
+      expect(failing).toHaveBeenCalledOnce();
+      expect(response.status).toBe(500);
+      expect(response.body.data).toBeUndefined();
+      expect(response.body.error).toEqual({ code: 'INTERNAL_ERROR', message: 'Unable to complete the request. Try again later.', requestId: expect.any(String) });
+      expect(JSON.stringify(response.body)).not.toMatch(/private SQL|synthetic-secret|stack-detail/);
+    } finally {
+      failing.mockRestore();
+    }
   });
 });

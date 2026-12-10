@@ -1,6 +1,6 @@
 # F-01 — Authentication and server-side access
 
-Status: **implemented and integrated for Sprint 1; local verification recorded**. Recovery branch/commit references below are historical. Current cross-feature evidence is in [integrated verification](../evidence/Sprint-1-integration-verification.md) at `3710af0`; acceptance and approval limitations remain explicit.
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
 
 ## Traceability and boundary
 
@@ -10,7 +10,7 @@ Requirements: FR-01, BR-06, NFR-01, NFR-02; supports F-03 and F-04. Dependencies
 
 Use database-backed opaque sessions, not browser-stored bearer tokens. Immediate logout/revocation and persistent sessions across app restarts are straightforward; the cost is a session lookup per protected request. Load current User role/isActive from DB so revoked access is not cached in a cookie. Argon2id parameters are specified in `backend/src/modules/auth/credentials.ts`; hashing slows guessing but adds CPU cost, so bound login attempts and measure login separately from read latency.
 
-Eight-hour absolute lifetime and same-origin HttpOnly cookie are implemented and described in the System-Level SDS and local SRS D-11. This corrects implementation status; formal security/API approval records still require reconciliation and are not granted by this audit. PostgreSQL Session is a support entity, not a sixth domain feature. Browser navigation/hidden controls improve usability but do not authorize access.
+Eight-hour absolute lifetime and same-origin HttpOnly cookie are implemented and described in the System-Level SDS and local SRS D-11. PostgreSQL Session is a support entity, not a sixth domain feature. Browser navigation/hidden controls improve usability but do not authorize access.
 
 ## Workflow and data interface
 
@@ -23,7 +23,7 @@ Eight-hour absolute lifetime and same-origin HttpOnly cookie are implemented and
 
 SYS-01 owns actual migrations. Required fields: User id, normalizedEmail UNIQUE, displayName, passwordHash, role, isActive; Session id, tokenHash UNIQUE, userId FK, createdAt, expiresAt, revokedAt?. Session expiry must exceed creation. Test helpers inject time without production-only bypass routes. Dependency versions are recorded in the shared lockfile and the Node runtime requirement in `package.json`.
 
-Implemented CSRF mechanism: bind a CSRF value to session via HMAC-SHA256 of tokenHash using backend-only `CSRF_SECRET` (at least 32 random bytes). Return CSRF value in authenticated session JSON, retain in browser memory, send as `X-CSRF-Token` on protected mutations. Check constant-time equality and exact allowed Origin. This adds one secret and header handling but avoids an extra session column. Login requires Origin + JSON; no CSRF required before a session exists. Reject missing/invalid Origin or CSRF with 403 and zero mutation. No wildcard credentialed CORS. F-04 checkout uses these shared guards. The SDS now documents this bootstrap; formal review caveats remain subject to team reconciliation.
+Implemented CSRF mechanism: bind a CSRF value to session via HMAC-SHA256 of tokenHash using backend-only `CSRF_SECRET` (at least 32 random bytes). Return CSRF value in authenticated session JSON, retain in browser memory, send as `X-CSRF-Token` on protected mutations. Check constant-time equality and exact allowed Origin. This adds one secret and header handling but avoids an extra session column. Login requires Origin + JSON; no CSRF required before a session exists. Reject missing/invalid Origin or CSRF with 403 and zero mutation. No wildcard credentialed CORS. F-04 checkout uses these shared guards.
 
 ## API contract
 
@@ -63,22 +63,6 @@ The F-01 UI is BorrowBase-branded and uses shared tokens: Primary Indigo `#4F46E
 
 Real PostgreSQL verification in `backend/tests/auth.postgres.test.ts` covers seeded login, persisted sessions, `/auth/me`, logout revocation, inactive credentials, expiry, revoked sessions, role enforcement, Origin, and CSRF. The existing API tests remain memory-backed and the UI tests remain mocked-API tests; neither establishes full browser E2E behavior.
 
-### Executed verification and limitations
-
-The following November 7 results are historical feature/recovery evidence. Later [integrated verification](../evidence/Sprint-1-integration-verification.md) records S1 business-endpoint role denial and cross-Borrower request/Loan isolation, closing the earlier cross-feature gap for the sampled checks. No test was rerun in this editorial audit.
-
-Recovery verification on 7 November 2026 at implementation commit `3cfc16c` (tree-identical to original `9564bd9`): `npm ci`, Prisma validation/client generation, 35 backend tests (including five real PostgreSQL authentication tests), six mocked-API UI tests, both typechecks/builds and stacked-diff whitespace checks passed. PostgreSQL used isolated disposable `borrowbase_sys01_f01` with `SYS01_TEST_DATABASE=true`; no reset or shared schema changes. The original commits were transferred with `-x`: `d7a3ace` → `2641e73`, `939362f` → `9eb3cb8`, `9564bd9` → `3cfc16c`. Prior browser evidence below remains applicable because application code and screenshots are unchanged; it was not rerun during recovery. Historical commit references below describe the original runs, not the recovered branch's commit identities.
-
-On 7 November 2026 at 12:27 Asia/Bangkok, the existing F-01 PostgreSQL suite was rerun against the isolated disposable `borrowbase_sys01_f01` database with `SYS01_TEST_DATABASE=true`: `npm run test -w backend -- tests/auth.postgres.test.ts` — **1 file, 5 tests passed, 0 failed** at implementation/evidence commit `939362f`, with documentation-only working-tree edits. The existing generated client worked; no schema, migration, seed or SYS-01 regression change was needed. A separate temporary-fixture PostgreSQL check confirmed that a Custodian can pass the role guard and that the same valid session returns 401 after its User becomes inactive; its temporary User/Session records were removed. This supplemental check is not an additional repository test.
-
-The November 7 non-database rerun passed 10 backend unit tests, 20 memory-backed API tests and 6 mocked-API frontend tests, plus both typechecks and builds. Together with the five PostgreSQL authentication tests, these provide 35 backend and 6 frontend passing tests across the recorded runs. Earlier verification also passed Prisma validation/client generation. SYS-01's separate five-test regression previously passed and was not repeated for these documentation-only corrections.
-
-Genuine prior browser QA verified Borrower/Custodian login, session restoration after refresh, logout, invalid-password feedback and backend-unavailable recovery. The five committed screenshots are in [F-01 browser evidence](../../../../artifacts/screenshots/sprint-1/f01/). Subsequent live layout measurements at 360, 390, 768 and 1280px found document scrollWidth equal to viewport width with no overflowing elements; keyboard Tab focus on the password input showed a visible 3px outline. Browser-assisted QA is distinct from the mocked UI tests; no repository-native Playwright E2E suite is claimed.
-
-AC-F01-01–04 and AC-F01-07–09 have passing local test/browser evidence. For AC-F01-05, isolated F-01 guard checks are supplemented by the later integrated Borrower denial at real F-04 endpoints and foreign-owner 404 checks for F-03 requests/Loans. For AC-F01-06, credential hashing, session handling and local cookie/cache/response checks are verified, but deployed HTTPS/Secure-cookie behavior and comprehensive production log secrecy remain unverified. These limitations do not imply failed local tests or completed future domain authorization. Genuine red–green TDD history is not established by these passing results.
-
-The three known high-severity Prisma dependency findings remain unresolved, as disclosed in [SYS-01](../../../sys01-database.md#dependency-audit); no Prisma upgrade is included. Login limiting remains process-local as described above. Existing team-design proposals still require review; local verification does not imply teammate approval.
-
 ## Definition of Done
 
 - The F-01 backend uses the shared generated Prisma client and `PrismaAuthStore`; no production authentication path uses `MemoryAuthStore`.
@@ -86,4 +70,4 @@ The three known high-severity Prisma dependency findings remain unresolved, as d
 - Existing unit, memory-backed API, UI, typecheck, and build suites remain green.
 - BorrowBase branding, responsive behavior, keyboard access, visible focus, labels, and error/loading states remain covered by the UI contract and tests.
 - F-01 owns authentication only; integrated F-02/F-03/F-04 domain behavior remains owned by those feature modules.
-- Original and recovery branch/commit references remain historical evidence. F-01 is now integrated in staging; local verification does not establish formal design approval or final release acceptance.
+- Record reviewed integration and release evidence in traceability and acceptance records.

@@ -2,6 +2,8 @@
 
 Tester/date/build: ____________________  Browser: ____________________
 
+Member 2 reports an isolated synthetic environment prepared at `http://127.0.0.1:13085/` for candidate `b706f43`; see the [WP-08 handoff](wp08-acceptance-handoff.md) for its status, accounts, fixture preconditions and ownership. An independent tester must execute and record this checklist. Preparation and automated checks are not human acceptance; leave the running environment intact during handoff.
+
 Run each row at 360, 768 and 1280 CSS pixels for each applicable role. Record PASS or FAIL in each cell; attach a defect reference for failures. Do not treat automated results as a human review.
 
 | Route / action and expected result | 360 | 768 | 1280 |

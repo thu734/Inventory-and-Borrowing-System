@@ -1,5 +1,7 @@
 # Sprint 3 browser acceptance scenarios
 
+Execution results and versions are maintained in [traceability](../../traceability.md#current-verification-baseline); independent procedures and human results are maintained in the [WP-08 handoff](evidence/wp08-acceptance-handoff.md).
+
 The real-stack Playwright baseline exercises the application through the browser, API and isolated PostgreSQL fixtures. The scenarios below are implemented by `scripts/e2e/baseline.mjs`, launched with `npm run test:e2e:baseline`. The existing smoke check is `npm run test:e2e:smoke`. Run both through the existing Linux CI workflow; execution results and tested versions belong in the [traceability matrix](../../traceability.md).
 
 ## Scenarios
@@ -21,8 +23,4 @@ The real-stack Playwright baseline exercises the application through the browser
 
 L-05 Reports uses approved Option E hierarchy and semantic tables at 360/768/1280. B-11 retains the exact 120-character Model name and 128-character Asset code and adds an 80-character unbroken category; Reports verifies wrapping and Refresh reachability without document overflow. Local intercepted Chromium verifies these presentation assertions; it does not substitute for B-12 database/API authorization or full manual screen-reader acceptance.
 
-B-12 is required final integrated acceptance. The Reporting UI PR #116 checks passed on its own head; combined WP-07 B-12 verification remains **INCOMPLETE** until the synchronized candidate's CI is observed. Automated checks do not establish human acceptance.
-
-## Current execution status
-
-B-01–B-11 passed the guarded no-artifact real-stack baseline on the pre-synchronization WP-07 candidate, including an L-01 subset. L-02 detail/filter, L-03 inventory reference/form and L-04 history assertions have partial automated coverage. PR #116, including the mutation-driven invalidation and stale-response correction, merged at staging `e5b77ea2418b8336da9a576c1fdd0f87d721bc84` with six successful checks on head `e10ea02d9d200e7fc2459459b388de57058cdb7d`. B-12/report invalidation on the combined WP-07 candidate and the L-05 human visual review remain pending. All named manual accessibility checks remain pending; see the [manual checklist](evidence/wp07-manual-checklist.md).
+B-12 is part of the integrated automated baseline. Human visual and accessibility procedures are defined in the [manual checklist](evidence/wp07-manual-checklist.md); automated results do not establish human acceptance.

@@ -1,0 +1,46 @@
+# Standalone synthetic UAT only; invoke explicitly with -f, never as an override.
+services:
+  db:
+    image: postgres:16@sha256:63e83b5a3dc36a917dccb76fe1bd2ac51f1ec9c1deb47ff20d4f04233bf6eae9
+    environment:
+      POSTGRES_USER: wp07
+      POSTGRES_DB: wp08_uat_owned
+      POSTGRES_PASSWORD: ${WP08_DB_PASSWORD:?Generate WP08_DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U wp07 -d wp08_uat_owned"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  maintenance:
+    profiles: [maintenance]
+    build:
+      context: .
+      target: build
+    platform: linux/amd64
+    environment:
+      DATABASE_URL: postgresql://wp07:${WP08_DB_PASSWORD:?Generate WP08_DB_PASSWORD}@db:5432/wp08_uat_owned?schema=public
+      SEED_BORROWER_PASSWORD: ${SEED_BORROWER_PASSWORD:?Generate SEED_BORROWER_PASSWORD}
+      SEED_CUSTODIAN_PASSWORD: ${SEED_CUSTODIAN_PASSWORD:?Generate SEED_CUSTODIAN_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    build:
+      context: .
+      target: runtime
+    platform: linux/amd64
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      APP_ORIGIN: http://127.0.0.1:${WP08_UAT_PORT:?Choose WP08_UAT_PORT}
+      DATABASE_URL: postgresql://wp07:${WP08_DB_PASSWORD:?Generate WP08_DB_PASSWORD}@db:5432/wp08_uat_owned?schema=public
+      CSRF_SECRET: ${CSRF_SECRET:?Generate CSRF_SECRET}
+    ports:
+      - "127.0.0.1:${WP08_UAT_PORT:?Choose WP08_UAT_PORT}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:

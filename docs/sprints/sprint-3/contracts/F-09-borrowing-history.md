@@ -1,8 +1,6 @@
 # F-09 — Borrowing History
 
-Historical status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 reviewed the F-06/F-09 scope boundary; the concrete interface below is a new selection. At that time it was not implemented and tests were not executed.**
-
-Current implementation audit (29 November 2026): candidate `81f6245` implements the bounded borrower/custodian completed-history routes, stores and UI checkpoint slice. UI and PostgreSQL ownership/scope/persistence assertions passed locally; see the [acceptance matrix](../../../traceability.md#follow-up-execution-and-acceptance-matrix) for limits. Full F-09 acceptance is not established.
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
 
 ## Traceability and scope
 
@@ -40,12 +38,6 @@ Versioned clarification recorded 29 November 2026 from the release owner's appro
 | TEST-F09-05 | API/security | Two Borrowers with returned Loans each request their own collection; anonymous caller; Borrower requests Custodian collection | Own collections return 200 without foreign rows or counts; anonymous receives 401; Borrower receives 403 on Custodian history. No detail endpoint is assumed |
 | TEST-F09-06 | UI/integration | Empty/error/restart and mixed null/recorded attribution | 200 empty items; no-query validation returns 400; errors are safe/retryable; records persist after restart; both role views display "Return Custodian not recorded" for null attribution and the recorded Custodian otherwise |
 
-WP-07 Issue #109 maps the actual process restart portion of TEST-F09-06 to `backend/tests/f09.restart.postgres.test.ts`, test `persists returned history and actor attribution across a terminated and replaced API process`: both role histories are compared before/after, including recorded and historical-null attribution. UI and final integrated/manual acceptance remain separate.
-
-## Deliverable 2 checkpoint slice
-
-Implement and test: after F-05 return, a Borrower no longer sees the Loan under active Loans and sees it in completed history; the Custodian sees it within permitted scope. This is meaningful progress, not complete F-09 acceptance.
-
 ## Definition of Done
 
-Contract/SDS/STS reviewed; ownership/scope tests pass; the bounded returned-Loan workflow is implemented and evidenced; F-01–F-08 regression passes. The selected collection interfaces and read-only table above define the implementation scope; no implementation or passing execution is claimed.
+Contract/SDS/STS reviewed; ownership/scope tests pass; the bounded returned-Loan workflow is implemented and evidenced; F-01–F-08 regression passes. The selected collection interfaces and read-only table above define the implementation scope; execution outcomes are recorded separately.
