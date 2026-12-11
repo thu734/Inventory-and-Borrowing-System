@@ -366,6 +366,23 @@ jobs:
       - name: Install bundled Chromium and Linux dependencies
         run: npx --no-install playwright install --with-deps chromium
 
+      - name: Pull pinned PostgreSQL image for browser baseline
+        shell: bash
+        env:
+          POSTGRES_IMAGE: postgres:16@sha256:63e83b5a3dc36a917dccb76fe1bd2ac51f1ec9c1deb47ff20d4f04233bf6eae9
+        run: |
+          for attempt in 1 2 3; do
+            echo "Pulling pinned PostgreSQL image (attempt $attempt/3)"
+            if timeout --kill-after=5s 90s docker pull "$POSTGRES_IMAGE"; then
+              exit 0
+            fi
+            if (( attempt < 3 )); then
+              sleep "$((attempt * 5))"
+            fi
+          done
+          echo "::error::Pinned PostgreSQL image pull failed after three attempts."
+          exit 1
+
       - name: Run guarded real-stack browser baseline
         run: npm run test:e2e:baseline
 
