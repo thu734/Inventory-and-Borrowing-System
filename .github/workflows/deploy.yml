@@ -19,25 +19,105 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: Check pushed paths
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.paths.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Identify documentation-only push
+        id: paths
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          changed_paths="$RUNNER_TEMP/borrowbase-changed-paths"
+          if ! git diff --no-renames --name-only -z "$BEFORE_SHA" "$GITHUB_SHA" -- > "$changed_paths"; then
+            echo "::error::Could not compare push endpoints. Automatic deployment is blocked."
+            exit 1
+          fi
+
+          deploy=false
+          reason="Only allowlisted documentation paths changed, or the tree is unchanged. Skip release CI and deployment."
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              README.md|docs/*.md|docs/sprints/sprint-3/evidence/*.png|docs/sprints/sprint-3/evidence/*.json|docs/sprints/sprint-3/evidence/*.pdf)
+                ;;
+              *)
+                deploy=true
+                reason="A path outside the documentation allowlist changed."
+                break
+                ;;
+            esac
+          done < "$changed_paths"
+
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+
+  classification-error:
+    name: Report missing path decision
+    needs: changes
+    if: >-
+      ${{
+        !cancelled() &&
+        github.event_name == 'push' &&
+        needs.changes.result == 'success' &&
+        needs.changes.outputs.deploy != 'true' &&
+        needs.changes.outputs.deploy != 'false'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail the unclassified push
+        run: |
+          echo "::error::Path classification returned no valid deployment decision. Automatic deployment is blocked."
+          exit 1
+
   test:
     name: Verify release
-    if: github.event_name == 'push' || inputs.release_sha == ''
+    needs: changes
+    if: >-
+      ${{
+        !cancelled() &&
+        (
+          (
+            github.event_name == 'push' &&
+            needs.changes.result == 'success' &&
+            needs.changes.outputs.deploy == 'true'
+          ) ||
+          (github.event_name == 'workflow_dispatch' && inputs.release_sha == '')
+        )
+      }}
     uses: ./.github/workflows/pr-ci.yml
     permissions:
       contents: read
 
   deploy:
     name: Deploy BorrowBase
-    needs: test
+    needs: [changes, test]
     if: >-
       ${{
-        always() &&
+        !cancelled() &&
         (
-          needs.test.result == 'success' ||
+          (
+            github.event_name == 'push' &&
+            needs.changes.result == 'success' &&
+            needs.changes.outputs.deploy == 'true' &&
+            needs.test.result == 'success'
+          ) ||
           (
             github.event_name == 'workflow_dispatch' &&
-            inputs.release_sha != '' &&
-            needs.test.result == 'skipped'
+            (
+              (inputs.release_sha == '' && needs.test.result == 'success') ||
+              (inputs.release_sha != '' && needs.test.result == 'skipped')
+            )
           )
         )
       }}
