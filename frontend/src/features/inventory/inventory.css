@@ -44,3 +44,63 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.inventory-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+
+.inventory-section-nav > button {
+  margin: 0;
+  min-height: 44px;
+}
+
+.inventory-section-nav > button[aria-current="true"] {
+  background: #eef2ff;
+  color: #3730a3;
+  border-color: #4f46e5;
+}
+
+.inventory-list li > button {
+  min-height: 44px;
+}
+
+.inventory-list li > button + button {
+  margin-inline-start: 12px;
+  max-width: calc(100% - 12px);
+}
+
+.inventory-administration .inventory-danger {
+  color: #b91c1c;
+  border-color: #b91c1c;
+  background: #fff;
+}
+
+.inventory-administration .inventory-danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.inventory-administration .inventory-danger-confirm {
+  color: #fff;
+  background: #b91c1c;
+}
+
+.inventory-administration .inventory-danger-confirm:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+@media (max-width: 600px) {
+  .inventory-section-nav > button,
+  .inventory-list li > button,
+  .inventory-administration .custodian-confirm-dialog > button {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .inventory-list li > button + button {
+    margin-inline-start: 0;
+    max-width: 100%;
+  }
+}

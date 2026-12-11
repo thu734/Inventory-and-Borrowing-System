@@ -47,7 +47,7 @@ export function InventoryReport({ active, refreshVersion = 0 }: { active: boolea
   }, [active, refreshVersion, attempt]);
   return <section className="inventory-report" aria-label="Inventory report" aria-busy={loading}>
     <div className="report-toolbar"><p>Inventory and Loan summaries from the current saved state.</p>
-      {!forbidden && <button type="button" className="bb-button-secondary" disabled={loading} onClick={() => setAttempt(value => value + 1)}>Refresh Reports</button>}
+      {!forbidden && <button type="button" className="secondary-button" disabled={loading} onClick={() => setAttempt(value => value + 1)}>Refresh Reports</button>}
     </div>
     {loading && <p role="status">{summary ? 'Updating report…' : 'Loading report…'}</p>}
     {forbidden && <Feedback title="Access restricted" error><p>Reports are available to Custodians only.</p><a href="#/equipment">Back to Equipment</a></Feedback>}

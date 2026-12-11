@@ -2,7 +2,7 @@ import { useRef, type Dispatch, type SetStateAction, type RefObject } from 'reac
 import { CheckoutDialog } from './CheckoutDialog';
 import type { Task } from '../../app/routes';
 import type { CustodianRequest, CustodianLoan, Filter } from './CustodianWorkspace';
-import { formatBangkok, LoanTiming } from '../loans/LoanTiming';
+import { formatBangkok } from '../loans/LoanTiming';
 export type CustodianPage = { task: 'requests' | 'loans'; id?: string };
 interface RequestProps { integrated: boolean; task?: Task; filter: Filter; setFilter: Dispatch<SetStateAction<Filter>>; busy: boolean; loading: boolean; loadError: string; requests: CustodianRequest[]; detailId?: string; confirmId: string | null; checkoutId: string | null; uncertainId: string | null; setConfirmId: Dispatch<SetStateAction<string | null>>; setActionError: Dispatch<SetStateAction<string>>; checkout: (id: string) => Promise<void>; onNavigate?: (page: CustodianPage) => void }
 function displayDate(value: string) { return new Date(value).toLocaleString(); }
@@ -12,12 +12,11 @@ export function RequestsPage({integrated, task, filter, setFilter, busy, loading
         hidden={integrated && task !== 'requests'}
         aria-labelledby="queue-heading"
       >
-        {onNavigate && detailId && <button type="button" onClick={() => onNavigate({ task: 'requests' })}>Back to Requests</button>}<div className="custodian-section-header">
+        {onNavigate && detailId && <button type="button" className="custodian-button custodian-back" onClick={() => onNavigate({ task: 'requests' })}>Back to Requests</button>}<div className="custodian-section-header">
           <div>
             <h3 id="queue-heading">Borrowing Requests</h3>
             <p>
-              Review requests and select eligible equipment
-              for checkout.
+              Only pending requests for available equipment can be checked out.
             </p>
           </div>
 
@@ -71,8 +70,9 @@ export function RequestsPage({integrated, task, filter, setFilter, busy, loading
 
               return (
                 <article
-                  className="custodian-card"
+                  className={`custodian-card${!detailId && onNavigate ? ' custodian-summary' : ''}`}
                   key={item.id}
+                  data-testid={`request-${item.id}`}
                 >
                   <div className="custodian-card-header">
                     <div>
@@ -123,7 +123,7 @@ export function RequestsPage({integrated, task, filter, setFilter, busy, loading
                       </dd>
                     </div>
 
-                    {item.fulfilledAt && (
+                    {(detailId || !onNavigate) && item.fulfilledAt && (
                       <div>
                         <dt>Fulfilled</dt>
                         <dd>
@@ -133,78 +133,90 @@ export function RequestsPage({integrated, task, filter, setFilter, busy, loading
                         </dd>
                       </div>
                     )}
+                    {(detailId || !onNavigate) && item.cancelledAt && (
+                      <div>
+                        <dt>Cancelled</dt>
+                        <dd><time dateTime={item.cancelledAt}>{displayDate(item.cancelledAt)}</time></dd>
+                      </div>
+                    )}
                   </dl>
 
-                  {onNavigate && !detailId && <button type="button" onClick={() => onNavigate({ task: 'requests', id: item.id })}>View Request details</button>}<p className="custodian-record-id">
+                  {(detailId || !onNavigate) && <p className="custodian-record-id">
                     Request ID: {item.id}
-                  </p>
+                  </p>}
 
-                  {item.status === 'PENDING' && (
-                    <div className="custodian-actions">
-                      {confirming ? (
-                        <CheckoutDialog visible={!integrated || task === 'requests'} label={`Confirm checkout of ${item.asset.assetCode}`} onCancel={() => { if (!busy) { restoreFocus.current = item.id; setConfirmId(null); } }}>
-                          <p className="custodian-confirm-text">
-                            Confirm checkout of {item.asset.assetCode}
-                            {' '}to {item.borrower.displayName}?
+                  {((onNavigate && !detailId) || item.status === 'PENDING') && (
+                    <footer className="custodian-actions custodian-card-footer">
+                      {item.status === 'PENDING' && <>
+                        {!eligible && (
+                          <p className="custodian-muted">
+                            This request cannot be checked out
+                            until the equipment is available.
                           </p>
+                        )}
 
-                          <button
-                            type="button"
-                            className="custodian-primary"
-                            onClick={() => void checkout(item.id)}
-                            disabled={busy || uncertain}
-                          >
-                            Confirm checkout
-                          </button>
+                        {uncertain && (
+                          <p className="custodian-muted">
+                            Review the latest request and Loan
+                            state before another attempt.
+                          </p>
+                        )}
+                      </>}
+                      <div className="custodian-action-buttons">
+                        {onNavigate && !detailId && <button type="button" className="custodian-button" onClick={() => onNavigate({ task: 'requests', id: item.id })}>View Request details</button>}
+                        {item.status === 'PENDING' && <>
+                          {confirming ? (
+                            <CheckoutDialog visible={!integrated || task === 'requests'} label={`Confirm checkout of ${item.asset.assetCode}`} onCancel={() => { if (!busy) { restoreFocus.current = item.id; setConfirmId(null); } }}>
+                              <p className="custodian-confirm-text">
+                                Confirm checkout of {item.asset.assetCode}
+                                {' '}to {item.borrower.displayName}?
+                              </p>
 
-                          <button
-                            type="button"
-                            className="custodian-button"
-                            data-safe-action
-                            onClick={() => { restoreFocus.current = item.id; setConfirmId(null); }}
-                            disabled={busy}
-                          >
-                            Cancel
-                          </button>
-                        </CheckoutDialog>
-                      ) : (
-                        <button
-                          type="button"
-                          className="custodian-primary"
-                          ref={node => { if (node && restoreFocus.current === item.id) { node.focus(); restoreFocus.current = null; } }}
-                          onClick={() => {
-                            setActionError('');
-                            setConfirmId(item.id);
-                          }}
-                          disabled={
-                            busy ||
-                            loading ||
-                            !eligible ||
-                            uncertain
-                          }
-                        >
-                          {checkingOut
-                            ? 'Checking out...'
-                            : eligible
-                              ? 'Checkout'
-                              : 'Checkout unavailable'}
-                        </button>
-                      )}
+                              <button
+                                type="button"
+                                className="custodian-primary"
+                                onClick={() => void checkout(item.id)}
+                                disabled={busy || uncertain}
+                              >
+                                Confirm checkout
+                              </button>
 
-                      {!eligible && (
-                        <p className="custodian-muted">
-                          This request cannot be checked out
-                          until the equipment is available.
-                        </p>
-                      )}
-
-                      {uncertain && (
-                        <p className="custodian-muted">
-                          Review the latest request and Loan
-                          state before another attempt.
-                        </p>
-                      )}
-                    </div>
+                              <button
+                                type="button"
+                                className="custodian-button"
+                                data-safe-action
+                                onClick={() => { restoreFocus.current = item.id; setConfirmId(null); }}
+                                disabled={busy}
+                              >
+                                Cancel
+                              </button>
+                            </CheckoutDialog>
+                          ) : (
+                            <button
+                              type="button"
+                              className="custodian-primary"
+                              ref={node => { if (node && restoreFocus.current === item.id) { node.focus(); restoreFocus.current = null; } }}
+                              onClick={() => {
+                                setActionError('');
+                                setConfirmId(item.id);
+                              }}
+                              disabled={
+                                busy ||
+                                loading ||
+                                !eligible ||
+                                uncertain
+                              }
+                            >
+                              {checkingOut
+                                ? 'Checking out...'
+                                : eligible
+                                  ? 'Checkout'
+                                  : 'Checkout unavailable'}
+                            </button>
+                          )}
+                        </>}
+                      </div>
+                    </footer>
                   )}
                 </article>
               );
@@ -221,11 +233,11 @@ export function LoansPage({integrated, task, detailId, loading, loadError, loans
         hidden={integrated && task !== 'loans'}
         aria-labelledby="loans-heading"
       >
-        {onNavigate && detailId && <button type="button" onClick={() => onNavigate({ task: 'loans' })}>Back to Loans</button>}<div className="custodian-section-header">
+        {onNavigate && detailId && <button type="button" className="custodian-button custodian-back" onClick={() => onNavigate({ task: 'loans' })}>Back to Loans</button>}<div className="custodian-section-header">
           <div>
             <h3 id="loans-heading" ref={loansHeading} tabIndex={-1}>Active Loans</h3>
             <p>
-              Equipment currently checked out to Borrowers.
+              Equipment currently on loan to borrowers.
             </p>
           </div>
         </div>
@@ -240,46 +252,65 @@ export function LoansPage({integrated, task, detailId, loading, loadError, loans
         {!loading && !loadError && loans.length > 0 && (
           <ul className="custodian-loan-list">
             {loans.filter(loan => !detailId || loan.id === detailId).map(loan => (
-              <li key={loan.id} className="custodian-loan">
-                <div>
-                  <strong>{loan.asset.assetCode}</strong>
-                  <p>{loan.asset.modelName}</p>
-                  <p>
-                    Borrower: {loan.borrower.displayName}
-                  </p>
-                  <LoanTiming checkedOutAt={loan.checkedOutAt} dueAt={loan.dueAt} overdue={loan.overdue} />
-                  {onNavigate && !detailId && <button type="button" onClick={() => onNavigate({ task: 'loans', id: loan.id })}>View Loan details</button>}<p className="custodian-record-id">
-                    Loan ID: {loan.id}
-                  </p>
+              <li key={loan.id} data-testid={`loan-${loan.id}`} className="custodian-loan" data-loan-status={typeof loan.overdue === 'boolean' ? (loan.overdue ? 'overdue' : 'active') : undefined}>
+                <div className="custodian-card-header">
+                  <div>
+                    <h4>{loan.asset.assetCode}</h4>
+                    <p>{loan.asset.modelName}</p>
+                  </div>
+                  <span className={`custodian-status ${typeof loan.overdue === 'boolean' ? (loan.overdue ? 'overdue' : 'active') : 'cancelled'}`} aria-label={`Loan status: ${typeof loan.overdue === 'boolean' ? (loan.overdue ? 'OVERDUE' : 'ACTIVE') : 'Unavailable'}`}>
+                    {typeof loan.overdue === 'boolean' ? (loan.overdue ? 'OVERDUE' : 'ACTIVE') : 'Unavailable'}
+                  </span>
                 </div>
+                <dl className="custodian-details">
+                  <div><dt>Borrower</dt><dd>{loan.borrower.displayName}</dd></div>
+                  <div>
+                    <dt>Checked out (Bangkok time)</dt>
+                    <dd>{loan.checkedOutAt ? <time dateTime={loan.checkedOutAt}>{formatBangkok(loan.checkedOutAt)}</time> : 'Unavailable'}</dd>
+                  </div>
+                  <div>
+                    <dt>Due (Bangkok time)</dt>
+                    <dd>{loan.dueAt ? <time dateTime={loan.dueAt}>{formatBangkok(loan.dueAt)}</time> : 'Unavailable'}</dd>
+                  </div>
+                  {detailId && <>
+                    <div><dt>Category</dt><dd>{loan.asset.category}</dd></div>
+                    <div><dt>Serviceability</dt><dd>{loan.asset.serviceability}</dd></div>
+                  </>}
+                </dl>
+                {(detailId || !onNavigate) && <p className="custodian-record-id">
+                  Loan ID: {loan.id}
+                </p>}
+                <footer className="custodian-actions custodian-card-footer" aria-busy={returnId === loan.id}>
+                  {uncertainReturnId === loan.id && <p className="custodian-muted">Refresh records to confirm the Loan state before another return attempt.</p>}
+                  <div className="custodian-action-buttons">
+                    {onNavigate && !detailId && <button type="button" className="custodian-button" onClick={() => onNavigate({ task: 'loans', id: loan.id })}>View Loan details</button>}
 
-                <div className="custodian-actions" aria-busy={returnId === loan.id}>
-                  {confirmReturnId === loan.id ? (
-                    <CheckoutDialog visible={!integrated || task === 'loans'} busy={busy} label={`Confirm return of ${loan.asset.assetCode}`} onCancel={() => { restoreReturnFocus.current = loan.id; setConfirmReturnId(null); }}>
-                      <p>Confirm return of {loan.asset.assetCode} ({loan.asset.modelName}) from {loan.borrower.displayName}, checked out {formatBangkok(loan.checkedOutAt)} Bangkok time?</p>
-                      <button type="button" className="custodian-primary" ref={confirmReturnButton}
-                        disabled={busy} onClick={() => void returnLoan(loan.id)}>
-                        {returnId === loan.id ? 'Returning...' : 'Confirm return'}
+                    {confirmReturnId === loan.id ? (
+                      <CheckoutDialog visible={!integrated || task === 'loans'} busy={busy} label={`Confirm return of ${loan.asset.assetCode}`} onCancel={() => { restoreReturnFocus.current = loan.id; setConfirmReturnId(null); }}>
+                        <p>Confirm return of {loan.asset.assetCode} ({loan.asset.modelName}) from {loan.borrower.displayName}, checked out {formatBangkok(loan.checkedOutAt)} Bangkok time?</p>
+                        <button type="button" className="custodian-primary" ref={confirmReturnButton}
+                          disabled={busy} onClick={() => void returnLoan(loan.id)}>
+                          {returnId === loan.id ? 'Returning...' : 'Confirm return'}
+                        </button>
+                        <button type="button" className="custodian-button" data-safe-action disabled={busy} onClick={() => {
+                          restoreReturnFocus.current = loan.id;
+                          setConfirmReturnId(null);
+                        }}>Cancel</button>
+                      </CheckoutDialog>
+                    ) : (
+                      <button type="button" className="custodian-primary"
+                        ref={node => {
+                          if (node && restoreReturnFocus.current === loan.id) {
+                            node.focus(); restoreReturnFocus.current = null;
+                          }
+                        }}
+                        disabled={busy || loading || uncertainReturnId === loan.id}
+                        onClick={() => { setConfirmId(null); setActionError(''); setReturnError(''); setConfirmReturnId(loan.id); }}>
+                        Return
                       </button>
-                      <button type="button" className="custodian-button" data-safe-action disabled={busy} onClick={() => {
-                        restoreReturnFocus.current = loan.id;
-                        setConfirmReturnId(null);
-                      }}>Cancel</button>
-                    </CheckoutDialog>
-                  ) : (
-                    <button type="button" className="custodian-primary"
-                      ref={node => {
-                        if (node && restoreReturnFocus.current === loan.id) {
-                          node.focus(); restoreReturnFocus.current = null;
-                        }
-                      }}
-                      disabled={busy || loading || uncertainReturnId === loan.id}
-                      onClick={() => { setConfirmId(null); setActionError(''); setReturnError(''); setConfirmReturnId(loan.id); }}>
-                      Return
-                    </button>
-                  )}
-                  {uncertainReturnId === loan.id && <p>Refresh records to confirm the Loan state before another return attempt.</p>}
-                </div>
+                    )}
+                  </div>
+                </footer>
               </li>
             ))}
           </ul>

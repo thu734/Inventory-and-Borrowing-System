@@ -305,7 +305,7 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
       try {
         await login(c.page, 'custodian@example.test', 'Demo Custodian');
         await selectTask(c.page, 'Requests');
-        const card = c.page.locator('article').filter({ hasText: selected.id });
+        const card = c.page.getByTestId(`request-${selected.id}`);
         await expect(card).toContainText('Demo Borrower');
         await verifyCustodianDialog(c.page, card.getByRole('button', { name: 'Checkout', exact: true }), 'Confirm checkout of E2E-B05');
         const response = c.page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/custodian/borrow-requests/${selected.id}/checkout` && r.request().method() === 'POST');
@@ -317,7 +317,7 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         expect((await db.borrowRequest.findUniqueOrThrow({ where: { id: competitor.id } })).status).toBe('PENDING');
         const assetResponse = await route(c.page, `/assets/${asset.id}`);
         expect(assetResponse.body.data.available).toBe(false);
-        await expect(c.page.locator('article').filter({ hasText: competitor.id }).getByRole('button', { name: 'Checkout unavailable' })).toBeDisabled();
+        await expect(c.page.getByTestId(`request-${competitor.id}`).getByRole('button', { name: 'Checkout unavailable' })).toBeDisabled();
         const repeat = await c.page.evaluate(async id => {
           const me = await (await fetch('/api/v1/auth/me')).json();
           return (await fetch(`/api/v1/custodian/borrow-requests/${id}/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.data.csrfToken }, body: '{}' })).status;
@@ -397,7 +397,7 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         await expect(catalog.locator('li').filter({ hasText: 'E2E-B07-OK' })).toContainText(/Availability:\s*Unavailable/);
         await selectTask(c.page, 'Loans');
         for (const { asset, loan } of records) {
-          const row = c.page.locator('li').filter({ hasText: loan.id });
+          const row = c.page.getByTestId(`loan-${loan.id}`);
           await verifyCustodianDialog(c.page, row.getByRole('button', { name: 'Return', exact: true }), `Confirm return of ${asset.assetCode}`);
           const response = c.page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/custodian/loans/${loan.id}/return` && r.request().method() === 'POST');
           await row.getByRole('button', { name: 'Confirm return' }).click();
@@ -498,7 +498,7 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         const activeAsset = await db.asset.findUniqueOrThrow({ where: { assetCode: 'E2E-ACTIVE' } });
         const active = await db.loan.findFirstOrThrow({ where: { assetId: activeAsset.id, returnedAt: null } });
         await selectTask(c.page, 'Loans');
-        const loanRow = c.page.locator('li').filter({ hasText: active.id });
+        const loanRow = c.page.getByTestId(`loan-${active.id}`);
         await loanRow.getByRole('button', { name: 'Return', exact: true }).click();
         await loanRow.getByRole('button', { name: 'Confirm return' }).click();
         await expect(loanRow).toHaveCount(0);
@@ -774,14 +774,14 @@ export async function runBaseline(password, db, verifyOwners, { artifacts = true
         const owner = await db.user.findUniqueOrThrow({ where: { normalizedEmail: 'borrower@example.test' } });
         const request = await db.borrowRequest.create({ data: { assetId: asset.id, borrowerId: owner.id } });
         await selectTask(c.page, 'Requests');
-        const card = c.page.locator('article').filter({ hasText: request.id });
+        const card = c.page.getByTestId(`request-${request.id}`);
         await card.getByRole('button', { name: 'Checkout', exact: true }).click();
         await card.getByRole('button', { name: 'Confirm checkout', exact: true }).click();
         await expect(c.page.getByText('Checkout successful', { exact: true })).toBeVisible();
         await verifyReport();
         const loan = await db.loan.findUniqueOrThrow({ where: { borrowRequestId: request.id } });
         await selectTask(c.page, 'Loans');
-        const row = c.page.locator('li').filter({ hasText: loan.id });
+        const row = c.page.getByTestId(`loan-${loan.id}`);
         await row.getByRole('button', { name: 'Return', exact: true }).click();
         await row.getByRole('button', { name: 'Confirm return', exact: true }).click();
         await expect(c.page.getByText('Return successful', { exact: true })).toBeVisible();

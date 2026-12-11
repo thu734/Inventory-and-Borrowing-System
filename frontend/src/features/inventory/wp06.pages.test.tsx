@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { ApiError } from '../../lib/api-client';
 import { InventoryAdministration } from './InventoryAdministration';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
@@ -109,4 +111,99 @@ it.each(['task departure', 'another inventory page', 'departure and re-entry'] a
   expect(screen.getByText('Inventory saved.')).toBeInTheDocument();
   expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(1);
   expect(api.request.mock.calls.filter(([path, options]) => path === '/assets' && !options?.body)).toHaveLength(2);
+});
+
+it.each(['list', 'edit'] as const)('opens a safe retirement modal from the %s and preserves the submitted draft after Escape', async entry => {
+  const user = userEvent.setup();
+  render(<InventoryAdministration active page={entry === 'list' ? { kind: 'assets' } : { kind: 'asset-edit', id: asset.id }} />);
+  let trigger: HTMLElement;
+  if (entry === 'list') trigger = await screen.findByRole('button', { name: 'Retire CAM-1' });
+  else {
+    const form = await screen.findByRole('form', { name: 'Edit Asset' });
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Save Asset' })).toBeEnabled());
+    fireEvent.change(within(form).getByLabelText('Equipment Model'), { target: { value: model.id } });
+    fireEvent.change(within(form).getByLabelText('Serviceability'), { target: { value: 'RETIRED' } });
+    trigger = within(form).getByRole('button', { name: 'Save Asset' });
+  }
+  await user.click(trigger);
+  const dialog = screen.getByRole('dialog', { name: 'Retire CAM-1?' });
+  expect(dialog).toHaveAttribute('aria-modal', 'true');
+  expect(dialog).toHaveTextContent('Camera');
+  expect(dialog).toHaveTextContent('Historical records will be retained');
+  const safe = within(dialog).getByRole('button', { name: 'Keep Asset' });
+  const confirm = within(dialog).getByRole('button', { name: 'Confirm retirement' });
+  expect(safe).toHaveFocus();
+  await user.tab({ shift: true }); expect(confirm).toHaveFocus();
+  await user.tab(); expect(safe).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Refresh Inventory', hidden: true })).toHaveAttribute('inert');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Refresh Inventory' })).not.toHaveAttribute('inert');
+  if (entry === 'edit') {
+    const form = screen.getByRole('form', { name: 'Edit Asset' });
+    expect(within(form).getByLabelText('Equipment Model')).toHaveValue(model.id);
+    expect(within(form).getByLabelText('Serviceability')).toHaveValue('RETIRED');
+  }
+  expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(0);
+});
+
+it('submits the complete edit retirement draft once, blocks pending dismissal and focuses completion feedback', async () => {
+  const user = userEvent.setup(), navigate = vi.fn();
+  let finish!: (value: unknown) => void;
+  api.request.mockImplementation((path, options) => options?.body
+    ? new Promise(resolve => { finish = resolve; })
+    : Promise.resolve({ items: path === '/equipment-models' ? [model] : [asset] }));
+  render(<InventoryAdministration active page={{ kind: 'asset-edit', id: asset.id }} onNavigate={navigate} />);
+  const form = await screen.findByRole('form', { name: 'Edit Asset' });
+  await waitFor(() => expect(within(form).getByRole('button', { name: 'Save Asset' })).toBeEnabled());
+  fireEvent.change(within(form).getByLabelText('Equipment Model'), { target: { value: model.id } });
+  fireEvent.change(within(form).getByLabelText('Serviceability'), { target: { value: 'RETIRED' } });
+  await user.click(within(form).getByRole('button', { name: 'Save Asset' }));
+  await user.click(screen.getByRole('button', { name: 'Confirm retirement' }));
+  expect(screen.getByRole('button', { name: 'Retiring…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Keep Asset' })).toBeDisabled();
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog')).toBeVisible();
+  expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(1);
+  expect(api.request).toHaveBeenCalledWith('/assets/asset-1', expect.objectContaining({ method: 'PATCH', body: { equipmentModelId: model.id, serviceability: 'RETIRED' } }));
+  await act(async () => finish({}));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveFocus();
+  expect(navigate).toHaveBeenCalledWith({ kind: 'assets' });
+});
+
+it.each([409, 0] as const)('makes a retirement failure %s reachable outside the modal and preserves recovery', async code => {
+  api.request.mockImplementation(async (path, options) => {
+    if (options?.body) throw new ApiError(code, code === 409 ? 'An active Loan prevents retirement.' : 'Cannot reach server');
+    return { items: path === '/equipment-models' ? [model] : [asset] };
+  });
+  render(<InventoryAdministration active page={{ kind: 'assets' }} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retire CAM-1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm retirement' }));
+  const error = await screen.findByRole('alert');
+  expect(error).toHaveFocus();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(error).toHaveTextContent(code === 409 ? 'active Loan' : 'uncertain');
+  const trigger = screen.getByRole('button', { name: 'Retire CAM-1' });
+  if (code === 0) {
+    expect(trigger).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Inventory' }));
+    await waitFor(() => expect(trigger).toBeEnabled());
+  } else expect(trigger).toBeEnabled();
+  expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(1);
+});
+
+it('releases modal inertness on route or task departure without sending a mutation', async () => {
+  const view = render(<InventoryAdministration active page={{ kind: 'assets' }} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retire CAM-1' }));
+  expect(screen.getByRole('dialog')).toBeVisible();
+  view.rerender(<InventoryAdministration active page={{ kind: 'models' }} />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Refresh Inventory' })).not.toHaveAttribute('inert');
+  view.rerender(<InventoryAdministration active page={{ kind: 'assets' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Retire CAM-1' }));
+  view.rerender(<InventoryAdministration active visible={false} page={{ kind: 'assets' }} />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(api.request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(0);
 });
