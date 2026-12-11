@@ -68,13 +68,38 @@ Headless Chromium checks cannot replace human visual/assistive-technology review
 
 The UI refinement was developed on `fix/s3-dialog-inventory-usability`, based on `ad8cdfb` (merged PR #118). Frontend typecheck, build and **256/256 tests in 28 files** passed; targeted Chromium checks and screenshot inspection at 360/768/1280 CSS pixels covered card footers, required metadata, eligibility, navigation and retirement-dialog recovery. Browser mutation checks used fully intercepted fixtures, not the original UAT database. Review artifacts remain local and must be tied to the resulting commit when versioned; these are not CI or independent human results.
 
-Following the refresh-button styling adjustment, developer-led frontend regression on 11 December 2026 passed 256/256 tests in 28 files. Backend PostgreSQL and integrated regression are pending PR CI.
+Following the refresh-button styling adjustment, developer-led frontend regression on 11 December 2026 passed 256/256 tests in 28 files. [PR #119 CI](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48608663093) passed all six jobs, including PostgreSQL integration and the Chromium baseline, on `a393e30` (same tree as staging merge `f21c749`). Earlier [PR #118 CI](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48566162736) remains attributed to `3ca6de9` / `ad8cdfb`.
 
-Affected final-version journeys are BB-UAT-07–10 and NFR-06. Human targeted retesting, independent acceptance, review/integration and required CI against the final UI commit remain open. Preserve the original results above; do not attribute them to this newer diff. Existing automated due-boundary and unchanged backend evidence is reused rather than repeating successful suites.
+The [Product DoD](../gate-2-contract.md#6-necessary-document-deltas) remains **INCOMPLETE** until the release and acceptance gates below are met.
 
-Latest merged-base verification: [CI #76](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48566162736) passed all six jobs on `3ca6de9` (same tree as the PR #118 merge). It does not cover the subsequent UI refinement. The Product Definition of Done in [the Sprint 3 contract](../gate-2-contract.md) is **INCOMPLETE** until human accessibility, independent acceptance, final-candidate verification, owner risk decisions and reviewed deployed persistence/security evidence are complete.
+### Read-only GCP release preflight
 
-Read-only deployment observation: the documented public origin returned health/readiness 200 and unauthenticated catalog 401. The last recorded [deployment run](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/46274487557) used `89b448e`; current revision/digest, Cloud SQL migration status and deployed records were not established. No ADC/Cloud SQL proxy is available in this workspace; port 5432 belongs to local PostgreSQL and was not queried as Cloud SQL. Live dataset suitability is **BLOCKED** pending authenticated read-only inspection. Local WP-08 report totals and fixtures are not deployed inventory. No cloud data writes, bootstrap or production login were performed.
+- **Backups and migrations.** Cloud SQL instance `borrowbase-pg` has automated backups enabled and seven retained backups. The last five succeeded, including the latest inspected backup `1796958000000` (completed `2026-12-11T04:47:36.344Z`). Restoration remains untested. The synthetic demonstration will use the existing PITR configuration. All five recorded migrations completed without a recorded rollback.
+- **Recovery candidate.** `borrowbase-00010-qm9` was Ready, Active and ContainerHealthy. Its exact serving image digest `sha256:ae606337fb2e3d61c47c37e3ebaa5ac64fbbde9544658b67477b6adc4abd795c` exists in Artifact Registry. The [original deployment log](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/46274487557/job/141382986113) records commit `89b448e4998012b6281e96de8a7edc5edee0fe95`, that application manifest, and its commit-tag manifest list `sha256:dde650bf25d13b6d27995b912bfc5d806202439d1f2d7f2244d18c5da987f904`.
+- **Recovery assessment.** [`deploy/release.sh`](../../../../deploy/release.sh) resolves the full commit tag and matches a revision by exact digest or by a single matching `linux/amd64` child in the same repository's manifest list. It selects the first image match and validates readiness before switching traffic. The historical index/child relationship explains the digest difference. Confirm the tag still resolves as expected and the selected revision is the intended compatible target before any authorized recovery. Recovery remains unexecuted.
+- **UAT starting state.** The earlier public probe returned health/readiness 200 and anonymous catalog 401. The read-only Cloud SQL inspection established the synthetic dataset. Access to all three synthetic accounts was confirmed. Final fixture assignments will be checked on the deployed release.
+
+### Pre-deployment persistence baseline
+
+The release owner captured these records on 12 December 2026 (Bangkok time) through read-only Cloud SQL Studio queries. Exact execution time was not recorded. The source was project `cpe334-borrowbase`, Cloud SQL instance `borrowbase-pg`, database `borrowbase`, with application commit `89b448e` serving on `borrowbase-00010-qm9`.
+
+**Existing Loans.** All timestamps are UTC. Status is derived from the timestamps. All four Loans belong to the synthetic Demo Borrower. Checkout and return Custodian attribution IDs were not retrieved.
+
+| Loan ID | Asset code | Status | checkedOutAt (UTC) | dueAt (UTC) | returnedAt (UTC) |
+|---|---|---|---|---|---|
+| `54fe8bf2-be90-4735-9f36-a08dab7405fb` | `BB-LAP-001` | RETURNED | `2026-11-17T13:44:24.522Z` | `2026-11-24T13:44:24.522Z` | `2026-11-29T16:16:15.692Z` |
+| `9e06b10b-1c06-48df-a2e3-676c831c9251` | `BB-LAP-UAT6-E-001` | OVERDUE | `2026-11-21T14:59:01.052Z` | `2026-11-28T14:59:01.052Z` | NULL |
+| `46c1b61d-6807-4e82-be69-bf948124fd6f` | `BB-LAP-UAT6-D-001` | OVERDUE | `2026-11-21T15:11:41.681Z` | `2026-11-28T15:11:41.681Z` | NULL |
+| `10adad68-a9c5-487a-95c4-a6ad2ce3bbd0` | `BB-LAP-UAT6-A-001` | RETURNED | `2026-11-27T18:07:54.307Z` | `2026-12-04T18:07:54.307Z` | `2026-11-29T18:04:35.683Z` |
+
+**Existing pending requests.** Both belong to synthetic UAT Borrower B.
+
+| Request ID | Asset code | Borrower ID | Status | createdAt (UTC) |
+|---|---|---|---|---|
+| `645e6f94-cf61-4ccd-99b6-1d9650163a6a` | `BB-LAP-UAT6-D-001` | `d83f13ef-1d40-4a9d-87e3-5b9a81c7b2d6` | PENDING | `2026-11-19T11:02:59.681Z` |
+| `8d13c6b4-1ae4-4410-aa85-110cca365193` | `BB-LAP-UAT6-A-001` | `d83f13ef-1d40-4a9d-87e3-5b9a81c7b2d6` | PENDING | `2026-11-22T15:54:42.839Z` |
+
+Repeat the read-only queries immediately after deployment, before adding synthetic Assets or starting Duo L UAT. Compare the six IDs, Asset codes, stored timestamps, status and captured Borrower ownership. Preserve the historical records and Asset codes. Post-deployment persistence is pending.
 
 ---
 
@@ -99,11 +124,40 @@ Dependency findings below retain their 5 December audit/image-inspection attribu
 
 ---
 
-## Authorized release-stage checklist — all pending
+## Final release and UAT checklist
 
-1. Complete remaining human [wp07-manual-checklist.md](wp07-manual-checklist.md) checks, independent sign-off (`WP08-UAT-01`), and owner risk dispositions (`WP08-DEP-01/02`, `WP08-RECOVERY-01`).
-2. After authorized merge to `main` and deployment via `.github/workflows/deploy.yml` (see [deployment.md](../../../labs/lab-05/deployment.md) and [f06-rollout-safety.md](../../sprint-2/f06-rollout-safety.md)), verify `deploy.yml` success, Artifact Registry immutable digest vs Cloud Run serving revision/traffic, HTTPS/`Secure` session cookies, and run `deploy/smoke_test.py` plus approved synthetic checks on the deployed URL. Compare saved record IDs, timestamps and attribution after an authorized restart/redeployment; health alone does not prove persistence.
-3. Resolve blocking defects and retest affected journeys, record final requirement/AC outcomes and approved debt/risk decisions, then freeze versioned engineering evidence. Close Issue #110 only after its acceptance and release gates are met.
+Scope 3 technical preparation is complete. Owner risk acceptance and deployment authorization remain pending.
+
+1. **Release owner and teammate, before merge.** Record `WP08-DEP-01/02` and `WP08-RECOVERY-01` dispositions with owner, rationale and review date where applicable. Review the staging-to-`main` PR. Confirm the backup meets the owner’s acceptable recovery point. Use the [captured persistence baseline](#pre-deployment-persistence-baseline) for the rollout comparison and share the confirmed synthetic account access privately.
+2. **Release owner, after the reviewed merge.** Use the existing [deployment pipeline](../../../labs/lab-05/deployment.md#7-cicd-release-procedure). Record the exact `main` SHA, CI/CD run, image digests, public URL, and Cloud Run revision serving 100% of traffic. Verify HTTPS, Secure session cookies, backend access denials, domain smoke and retrieval of the same records across the rollout. Reuse the pipeline's passing public smoke result.
+3. **Independent tester, after rollout.** Use the [deployed UAT handoff](#deployed-uat-handoff-for-duo-l) and the [human NFR-06 checklist](wp07-manual-checklist.md). Resolve blocking defects and retest affected journeys on the resulting deployed version. Record failed, skipped or incomplete checks and their impact.
+4. **Documentation owner and reviewer, after acceptance.** Commit the final matrix, sanitized UAT and retest evidence, defect/debt dispositions and Product DoD review in the documentation-only PR to `main`. Keep the PR within the runbook’s documentation allowlist. Verify after merge that deployment was skipped and the tested revision still serves. Close [Issue #110](https://github.com/thu734/Inventory-and-Borrowing-System/issues/110) once all gates are met.
+
+### Deployed UAT handoff for Duo L
+
+Use the verified HTTPS URL after deployment. The release owner shares the tested SHA/tag and serving revision, confirms logins for Borrowers A and B and one Custodian, and supplies credentials privately. Use separate browser sessions for the three roles.
+
+After deployment, register five uniquely coded synthetic Assets through the Custodian UI. Prepare four before the UAT baseline: one available Asset for request/cancel, one available Asset for competing checkout, one maintenance example and one available spare. Reserve the fifth for creation in case 6. Record the opening report counts after the first four registrations and before the scenarios that change them.
+
+Use the existing synthetic records for A’s request link, loaned examples, one overdue Loan to return and one active Loan to keep for the retirement restriction. For case 4, create one pending request per Borrower through the app on the assigned checkout Asset. Mark unavailable prerequisites blocked. Use the deployed UI for fixture creation and preserve the existing seed and database.
+
+| Case | Browser steps and expected result | Existing procedure and representative ACs |
+|---|---|---|
+| 1. Sign in and access | Try an empty Email and an incorrect password, then sign in as A, refresh and open an owned request. As B, open A’s link and a Custodian route. Private data is withheld and the Custodian route is denied. Sign out and reopen a private link. | BB-UAT-01/05/06, BB-EX-01–03. AC-F01-01/02/04/05/09, AC-F03-03/04, AC-F04-02. |
+| 2. Find equipment | Search by Asset code or model, combine Category and Availability, then use a no-match search and clear it. Check that available Assets can be requested and loaned and maintenance examples cannot. | BB-UAT-02/10. AC-F02-02/04, AC-F08-01–04/08. |
+| 3. Request and cancel | As A, request the first available Asset and reload My Requests. Repeat the request, then cancel the original and reload. One pending request persists before cancellation, the duplicate is refused, and the cancelled record remains visible with no active Loan. | BB-UAT-03–05. AC-F03-01/06/07/10/13–15. |
+| 4. Competing checkout and due date | As Custodian, check out A’s pending request on the second Asset. Refresh and inspect B’s competing request and A’s active Loan. Expect one Loan, A fulfilled with no repeat checkout, B still pending with checkout unavailable, and A’s displayed due time seven days after checkout in Bangkok time. | BB-UAT-07/08, BB-EX-04. AC-F04-03–05/07/09, AC-F06-01/03/09. |
+| 5. Overdue return and history | Confirm the selected Loan shows Overdue, then return it. After refresh it leaves active Loans, shows Late, the return time and Custodian in completed history, and the owning Borrower sees it there. The other Borrower sees only their own history. Catalog availability reflects the Asset’s unchanged serviceability. | BB-UAT-09/11. AC-F05-01/04/09/10, AC-F06-04/05/09, AC-F09-01–04. |
+| 6. Inventory and restrictions | As Custodian, create one tagged test Model and register the fifth Asset, try registering the same Asset code again, then change the new Asset to Maintenance. It becomes unavailable. Try retiring an Asset with an active Loan and confirm the app rejects it and leaves its state unchanged. | BB-UAT-10. AC-F07-02/03/05/07/08/12/13. |
+| 7. Report and reconcile | As Custodian, refresh Reports and reconcile totals, category and serviceability counts with Inventory, and available, active and overdue counts with Equipment and Loans. Compare with the opening snapshot and the checkout, return and inventory changes above. As Borrower, open the Reports route and confirm access is denied. | BB-UAT-12. AC-F10-01–04. |
+
+Record tester, date, browser, SHA/tag and revision, starting records, expected and actual result, PASS/FAIL/BLOCKED and any retest link. Use screenshots for decisive UI results and omit credentials and session material. The release owner owns backend permission, exact time-boundary, migration and restart checks. The BB-UAT references above map earlier procedures to this run and retain their original evidence and versions.
+
+### Assessed release identity
+
+- **Application:** Use the full `main` SHA from the successful deployment run. If creating an assessment tag, point it to that exact commit and keep it fixed. The staging SHA identifies the integration candidate.
+- **Deployed and tested:** Record the tested application SHA/tag, serving Cloud Run revision and app digest, HTTPS URL, deployment run and UAT date in the handoff, traceability and PDF.
+- **Documentation closeout:** Link the documentation-only PR in the evidence and record its resulting `main` SHA separately in the PDF after merge. Use the tested release SHA/tag and serving revision for application version fields.
 
 ## Reproducible synthetic setup
 
@@ -111,7 +165,7 @@ The actual macOS reproduction applied all five migrations, seed and guarded fixt
 
 #### Member 2: prepare an isolated environment for independent testers
 
-Preserve existing UAT projects and data. For a new reproduction, create a separate project and free port; never seed or rerun the one-shot fixtures against an existing project. Use the standalone, credential-free root [Compose template](../../../../compose.wp08-uat.yaml), never the default `compose.yaml` with shared names and ports.
+Use this local setup for reproduction or supplemental checks. Preserve existing UAT projects and data. For a new reproduction, create a separate project and free port; never seed or rerun the one-shot fixtures against an existing project. Use the standalone, credential-free root [Compose template](../../../../compose.wp08-uat.yaml), never the default `compose.yaml` with shared names and ports.
 
 For a clean macOS checkout, install Git, Docker Desktop (running, with Linux/amd64 emulation available on Apple Silicon), Compose supporting `up --wait`, and the standard `openssl`, `curl` and `lsof` commands. No host Node/npm installation is needed: build, migration and seed use the existing Dockerfile. From the repository root at the reviewed candidate, run the following in a fresh **bash** shell (`bash` from Terminal). Keep this shell open through handoff and cleanup. It stops on failure; do not rerun a partially completed setup against an existing fixture database.
 
