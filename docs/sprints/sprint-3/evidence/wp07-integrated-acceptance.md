@@ -1,6 +1,8 @@
 # WP-07 — integrated regression and final acceptance
 
-## Synchronization status — Issue #109
+This record preserves the WP-07 candidate results. See [final-main verification](../../../traceability.md#current-verification-baseline) and the [human accessibility checklist](wp07-manual-checklist.md) for later executions.
+
+## Historical synchronization status — Issue #109
 
 WP-07 correction commit `381459f17ef29191ba3b84042bafb82be73ae073` was merged locally with `origin/sprint3-staging` at `e5b77ea2418b8336da9a576c1fdd0f87d721bc84`. Staging includes PR #116 (Issue #108), its reporting UI and correction `e10ea02d9d200e7fc2459459b388de57058cdb7d`. PR #116's six checks succeeded on that head: [CI run 47497355969](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/47497355969). These are PR #116 results, not combined-branch results.
 

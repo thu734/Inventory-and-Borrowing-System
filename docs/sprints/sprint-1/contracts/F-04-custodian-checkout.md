@@ -154,7 +154,7 @@ The version history retains status at drafting; subsequent Lab 7 approval and im
 |---|---|
 | 1.0 | Initial Sprint 1 engineering contract. |
 | 1.1 | Clarified proposed Q-02 policy, expanded STS, refined checkout transaction sequence and strengthened Definition of Done. |
-| 1.2 | Approved Lab 7 Issue #71 cancellation/checkout impact and atomic race coverage. Reviewer pending. |
+| 1.2 | Lab 7 Issue #71 cancellation/checkout impact and atomic race coverage. Contract review is recorded in PR #74. |
 
 ## Lab 7 contract revision — Issue #71 (25 November 2026)
 

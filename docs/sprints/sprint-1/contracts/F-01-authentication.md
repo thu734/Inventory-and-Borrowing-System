@@ -61,6 +61,22 @@ The F-01 UI is BorrowBase-branded and uses shared tokens: Primary Indigo `#4F46E
 | AC-F01-08 | Login limit rejects attempt 11 within window with 429; permitted use resumes after window; no fake successful login. | TEST-F01-08 |
 | AC-F01-09 | BorrowBase login/bootstrap/logout/error states use the selected palette, remain understandable and usable by keyboard at 360px, tablet widths and 1280px without horizontal overflow. | TEST-F01-09; responsive/accessibility review |
 
+## Software Test Specification
+
+Use synthetic active Borrower and Custodian identities, an inactive identity and controlled sessions. API tests use a test-double store unless PostgreSQL is specified. The table defines verification targets. The per-AC inventory and traceability record actual execution.
+
+| Test ID | Setup and action | Expected result |
+|---|---|---|
+| TEST-F01-01 / PG-01 | Sign in as each role, then use the issued cookie for `GET /auth/me`. Use the PostgreSQL store for PG-01. | 200 with safe identity and session-bound CSRF. PostgreSQL stores the session hash and permits later retrieval. |
+| TEST-F01-02 / PG-04 | Try wrong passwords, an unknown email and an inactive account. Compare responses and newly created sessions. | Identical 401 error shape without a new valid session. |
+| TEST-F01-03 / PG-05 | Try missing, malformed, expired and revoked sessions and a newly inactive identity. Include expiry equality. Exercise invalid Origin/CSRF on protected mutations in PG-05. | Invalid authentication returns 401. Valid sessions with invalid mutation Origin/CSRF return 403 without writing. |
+| TEST-F01-04 / PG-03 | Create two valid sessions, log out one, then replay both credentials. | 204 and cleared cookie. The revoked token gets 401 and the other session remains valid. |
+| TEST-F01-05 / PG-02 | Use a Borrower and Custodian at a protected role boundary. Reuse TEST-F03-03/04 for ownership. | The persisted role controls access. Borrower access to the Custodian operation is 403 and foreign Borrower records stay concealed. |
+| TEST-F01-06 | Inspect produced credential hashes, session/cookie settings and safe response fields. Exercise an authentication failure. | Argon2id and opaque hashed sessions, approved cookie/cache settings and no credential disclosure. |
+| TEST-F01-07 | Submit malformed bodies, wrong Origin and missing/mismatched CSRF. Bootstrap a valid session and retry with its correct token. | Invalid attempts return safe 4xx without mutation. The valid authenticated operation succeeds. |
+| TEST-F01-08 | Use a controlled clock to submit eleven failed logins in one bucket, then move past the fixed window. | Attempt eleven returns 429 and normal credential processing resumes after expiry. |
+| TEST-F01-09 | Exercise login, identity bootstrap and logout states. Review keyboard operation, labels, focus and layout at the NFR-06 widths. | No protected content before bootstrap. Required and invalid inputs are clear, pending submit is guarded, and failure provides recovery. |
+
 Real PostgreSQL verification in `backend/tests/auth.postgres.test.ts` covers seeded login, persisted sessions, `/auth/me`, logout revocation, inactive credentials, expiry, revoked sessions, role enforcement, Origin, and CSRF. The existing API tests remain memory-backed and the UI tests remain mocked-API tests; neither establishes full browser E2E behavior.
 
 ## Definition of Done

@@ -8,6 +8,8 @@ The infrastructure follows Student Guide V1.1. BorrowBase-specific adaptations a
 
 **Canonical URL:** https://borrowbase-fniy3qjctq-as.a.run.app
 
+The assessed Sprint 3 release is `87e04e5272f2e7213c345b8663ab52d931c4eb72` on `borrowbase-00011-jnz`. See the [release record](../../sprints/sprint-3/evidence/independent-uat.md#release-and-deployment-evidence-wp08-deploy-01) for the verified image, traffic and smoke evidence. Later documentation-only pushes do not change the assessed application SHA.
+
 At the recorded Lab 5 deployment, Cloud Run `status.url` and deployed `APP_ORIGIN` matched this origin exactly, with no path or trailing slash. The [frontend](../../../frontend/src/lib/api-client.ts) uses relative `/api/v1` requests and same-origin cookies. The [backend](../../../backend/src/app.ts) rejects login when `Origin` differs from `APP_ORIGIN`; an alternate hostname for the same service is a different origin. Preserve exact Origin/CSRF checks and production Secure, HttpOnly, SameSite=Lax cookies.
 
 Manual verification on Release B confirmed Borrower login, duplicate pending-request rejection, request status `FULFILLED`, asset availability `Unavailable` and an active Loan for Demo Borrower. These observations establish the displayed checkout outcome; they do not alone show the actual Custodian action or establish additional automated/security tests. This is historical Release B evidence; the current shared shell invalidates catalog reads after confirmed mutations.
@@ -121,7 +123,7 @@ After migration and optional initial seed (Section 5), `npm run dev` starts the 
 node backend/dist/server.js
 ```
 
-[PR CI](../../../.github/workflows/pr-ci.yml) runs unit/API/UI, guarded feature PostgreSQL suites, foundation, seed-preservation and migration checks, Docker build and the Chromium baseline. Its evidence summary enforces successful job outcomes. For local full PostgreSQL reproduction use the [README’s guarded runner](../../../README.md#isolated-postgresql-tests); do not point it at the development/demo/cloud database. `test:api` covers authentication only. Actual run results and tested revisions are recorded in [traceability](../../traceability.md#current-verification-baseline).
+[PR CI](../../../.github/workflows/pr-ci.yml) runs unit/API/UI, guarded feature PostgreSQL suites, foundation, seed-preservation and migration checks, Docker build and the Chromium baseline. Its evidence summary enforces successful job outcomes. For local full PostgreSQL reproduction use the [README’s guarded runner](../../../README.md#postgresql-and-browser-verification); do not point it at the development/demo/cloud database. `test:api` covers authentication only. Actual run results and tested revisions are recorded in [traceability](../../traceability.md#current-verification-baseline).
 
 ## 5. Database Migrations and Seeding
 
@@ -198,21 +200,21 @@ export REGION=asia-southeast1
 gcloud run services describe borrowbase --region="$REGION" --project="$PROJECT_ID" \
   --format='yaml(status.url,status.traffic)'
 # Replace with the actual traffic destination and expected release SHA if different:
-REVISION=borrowbase-00006-dd2
-EXPECTED_SHA=2f4380539c3aca470f41e93d843144cb6ee3b8a3
+REVISION=borrowbase-00011-jnz
+EXPECTED_SHA=87e04e5272f2e7213c345b8663ab52d931c4eb72
 gcloud run revisions describe "$REVISION" --region="$REGION" --project="$PROJECT_ID" \
   --format='yaml(metadata.name,status.conditions,spec.containers[0].image,status.imageDigest)'
 APP_IMAGE=asia-southeast1-docker.pkg.dev/cpe334-borrowbase/borrowbase/borrowbase
 EXPECTED_IMAGE=$(gcloud artifacts docker images describe "$APP_IMAGE:$EXPECTED_SHA" \
   --project="$PROJECT_ID" --format='value(image_summary.fully_qualified_digest)')
 printf '%s\n' "$EXPECTED_IMAGE"
-gh run view 43751546535 --repo thu734/Inventory-and-Borrowing-System \
+gh run view 48923199642 --repo thu734/Inventory-and-Borrowing-System \
   --json headSha,event,conclusion,url,jobs
 ```
 
 Require the intended 100% traffic destination, `Ready=True`, and the selected SHA's resolved image matching the revision. Record any traffic split. Release B's application OCI index digest is `sha256:924a83a64cb06f8a58c0015365ba373ee45899454101036df09faf32d883e3ee`; repaired A's is `sha256:60390a655d6fa3f2452c3a26bffc3c71333d5749e61c58358ca2a58f069eaa38`.
 
-An OCI index digest may differ from its platform child. With Buildx and registry authentication, `docker buildx imagetools inspect "$EXPECTED_IMAGE"` must show that the revision digest belongs to the index's `linux/amd64` entry; `release.sh` checks this relationship. Trace SHA tag → immutable image/index or child → traffic-serving revision → successful run. The Release B indicator is only a visual cross-check; `RELEASE_SHA` is not an app endpoint/runtime setting. For recovery runs, GitHub `head_sha` identifies workflow code; the release step's requested application SHA, digest and revision identify the restored release.
+An OCI index digest may differ from its platform child. With Buildx and registry authentication, `docker buildx imagetools inspect "$EXPECTED_IMAGE"` must show that the revision digest belongs to the index's `linux/amd64` entry; `release.sh` checks this relationship. Trace SHA tag → immutable image/index or child → traffic-serving revision → successful run. Historical Release B used a visual indicator. Use the revision and manifest evidence for the assessed release. `RELEASE_SHA` is not an app endpoint/runtime setting. For recovery runs, GitHub `head_sha` identifies workflow code; the release step's requested application SHA, digest and revision identify the restored release.
 
 ## 9. Persistence and Recovery
 
@@ -220,7 +222,7 @@ SQL stores application records and sessions; preserve its database and compatibl
 
 ### Rollback and roll-forward
 
-The A/B sequence below is a historical Lab 5 recovery example, not a current approved rollback target. Before recovery, confirm the selected target was healthy and its schema, origin and secret references remain compatible. Follow [Lab 7 release safety](../lab-07/release-safety.md) and [F-06 rollout safety](../../sprints/sprint-2/f06-rollout-safety.md); an old pre-cancellation revision is not automatically compatible. The image and matching Ready historical revision must still exist; recovery does not recreate deleted revisions or reverse migrations.
+The A/B sequence below is a historical Lab 5 recovery example, not a current approved rollback target. Before recovery, confirm the selected target was healthy and its schema, origin and secret references remain compatible. Follow [Lab 7 release safety](../lab-07/release-safety.md) and [F-06 rollout safety](../../sprints/sprint-2/f06-rollout-safety.md); an old pre-cancellation revision is not automatically compatible. The image and matching Ready historical revision must still exist. The recovery workflow resolves the commit tag and requires a matching image index or platform manifest on the stored revision. Check this mapping before dispatch, since an existing serving digest alone does not prove the tag still resolves to it. Recovery changes traffic without reversing migrations. See the [Sprint 3 preflight](../../sprints/sprint-3/evidence/wp08-acceptance-handoff.md#read-only-gcp-release-preflight) for the recorded mismatch.
 
 1. Open Actions → **Deploy demo** → **Run workflow**, select **main**, and set `release_sha` to repaired A's full SHA from Section 7. Only lowercase 40-character SHAs reachable from main are accepted.
 2. Require `Verify release`, image builds and pushes skipped; deployment and smoke must pass. Recovery reuses the existing image/revision and switches application traffic only: no migration-job update/execution, seed, bootstrap or database restore.
