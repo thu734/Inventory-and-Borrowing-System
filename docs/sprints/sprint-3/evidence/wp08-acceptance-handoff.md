@@ -105,6 +105,23 @@ The release owner captured these records on 12 December 2026 (Bangkok time) thro
 
 Team MT reported the four authorized synthetic Asset additions as fixture preparation. Post-deployment counts matched the supplied nine-Asset baseline: 3 Users, 4 EquipmentModels, 9 Assets, 10 BorrowRequests and 4 Loans. The PASS is based on the six-row comparison. No business records were changed by the verification.
 
+
+### Deployed authentication, session security and access verification
+
+Team MT ran these technical checks on 12 December 2026 against the deployed BorrowBase demo, release `87e04e5`, revision `borrowbase-00011-jnz`. The team used Chrome DevTools Network, Application and Console in authenticated Borrower sessions. This record is separate from Duo L independent UAT.
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Borrower login | HTTP 200 | HTTP 200 | PASS |
+| Authenticated `GET /api/v1/auth/me` | HTTP 200 | HTTP 200 | PASS |
+| Session cookie | Secure and HttpOnly present | Both attributes present in DevTools | PASS |
+| Demo Borrower GET on `/api/v1/custodian/reports/inventory` | HTTP 403 | HTTP 403 | PASS |
+| UAT Borrower B GET on own request `645e6f94-cf61-4ccd-99b6-1d9650163a6a` | HTTP 200 | HTTP 200 | PASS |
+| Demo Borrower GET on the same request | HTTP 404 | HTTP 404 | PASS |
+| `GET /api/v1/auth/me` after sign-out | HTTP 401 | HTTP 401 | PASS |
+
+Initial manual navigation returned `INVALID_INPUT`. The cause was undetermined. Direct browser `fetch()` GET retests with the authenticated identities confirmed produced the expected ownership results. An initial session check returned 200 before sign-out had occurred. After sign-out, the retest returned 401.
+
 ---
 
 ## Final acceptance status
@@ -124,7 +141,7 @@ Dependency findings retain their 5 December audit and image-inspection attributi
 | **WP08-RECOVERY-01** | High / `NFR-03`, `NFR-08` | One historical Dec 5 readiness timeout after DB container recreation (`ab43222`) was not reproduced in two subsequent controlled trials (DB ready `1,382`/`1,389 ms`, API ready `1,912`/`1,914 ms`, all 14 rows & authenticated reads unchanged). No production defect or correction was established; the later app-restart PASS tests a different operation and does not explain the original DB-recreation timeout. | The owner accepted the non-reproduced observation. Deployed readiness and the [six-record persistence comparison](#post-deployment-persistence-verification) passed on `87e04e5` / `borrowbase-00011-jnz`. | **OBSERVATION ACCEPTED — CHECKS VERIFIED** |
 | **WP08-A11Y-01** | High / `NFR-06` | Automated `B-11` and targeted `13086` checks passed; human visual/keyboard/screen-reader checklist remains incomplete. An earlier automated-browser review noted tight checkout-dialog button spacing; the subsequent UI refinement addresses this spacing, pending final human verification. | Complete every applicable role/route/width check in [wp07-manual-checklist.md](wp07-manual-checklist.md). | **FINAL ACCEPTANCE GATE** |
 | **WP08-UAT-01** | High / Final DoD | `BB-UAT-01–12` confirmed by `Thu Thu Wai_3486`; independent external/peer sign-off not yet recorded. | Obtain genuinely independent tester/reviewer records, reusing relevant Lab 6 cases and retesting affected final-version journeys; identify version, expected/actual result and any defect retest. Team-author confirmation is not independent execution. | **FINAL ACCEPTANCE GATE** |
-| **WP08-DEPLOY-01** | High / `NFR-07` | PR #122 merged and the release workflow passed rollout and public smoke. Team MT confirmed the serving revision, 100% traffic and the Artifact Registry index-to-runtime image match. | See the [deployment evidence](independent-uat.md#release-and-deployment-evidence-wp08-deploy-01). Runtime exclusion and record-level persistence passed. Authenticated session and RBAC/ownership checks remain pending. | **ROLLOUT AND PUBLIC SMOKE VERIFIED** |
+| **WP08-DEPLOY-01** | High / `NFR-07` | PR #122 merged and the release workflow passed rollout and public smoke. Team MT confirmed the serving revision, 100% traffic and the Artifact Registry index-to-runtime image match. | See the [deployment evidence](independent-uat.md#release-and-deployment-evidence-wp08-deploy-01). Runtime exclusion, record-level persistence and [Team MT’s deployed authentication, session security and access checks](#deployed-authentication-session-security-and-access-verification) passed within their recorded scopes. | **ROLLOUT AND TEAM MT CHECKS VERIFIED** |
 
 ---
 
