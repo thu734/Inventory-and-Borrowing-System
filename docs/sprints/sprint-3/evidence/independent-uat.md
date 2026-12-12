@@ -7,13 +7,21 @@
 | Product team | Team MT |
 | Independent test team | Team Duo L |
 | Scheduled session | 12 December 2026, 14:00 ICT (Bangkok time) |
-| Application URL to verify | https://borrowbase-fniy3qjctq-as.a.run.app |
-| Final deployed commit SHA or tag | Pending release-owner verification |
-| Serving Cloud Run revision | Pending release-owner verification |
-| Deployment run | Pending release-owner verification |
+| Application URL | https://borrowbase-fniy3qjctq-as.a.run.app |
+| Released application commit | `87e04e5272f2e7213c345b8663ab52d931c4eb72` (PR #122) |
+| Serving Cloud Run revision | `borrowbase-00011-jnz` |
+| Deployment | 12 December 2026, 10:12 ICT · [Deploy demo run 48923199642](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642) |
 | Tester names, browser/version, actual start | |
 
-Start after Team MT confirms the URL, deployed identity and post-deployment persistence check. Record the tested version with the results. The [WP-08 record](wp08-acceptance-handoff.md#consolidated-uat-results-bb-uat-0112) holds the mapped procedures and separately attributed engineering evidence.
+Start after Team MT confirms the post-deployment persistence check and verifies that the recorded revision still serves the URL. Record the tested version with the results. The [WP-08 record](wp08-acceptance-handoff.md#consolidated-uat-results-bb-uat-0112) holds the mapped procedures and separately attributed engineering evidence.
+
+### Release and deployment evidence (WP08-DEPLOY-01)
+
+- [Final-main release run](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642) passed all six CI checks, the migration job and F-06 writer guard, rollout, and public smoke. Public GET checks covered health, readiness, the home page, anonymous session denial and a missing API route.
+- Team MT independently verified Cloud Run service `borrowbase` in `cpe334-borrowbase` / `asia-southeast1`. The latest created and ready revision was `borrowbase-00011-jnz`, with 100% traffic. Service Ready, ConfigurationsReady and RoutesReady were True. Revision Ready, Active, ContainerHealthy, ContainerReady and ResourcesAvailable were True. The two-hour ERROR-or-higher log query returned no entries.
+- The [release build and push](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642/job/150468006133) recorded app image index `sha256:fb6f4396c6414528668b904ecf2d6d365892614649bbeda7d42d80ff39552207` and maintenance image index `sha256:feb5c8d276e75f76ef6defc8f90b8ee00bb60f085edca4db45c6b4e8a4fe0161`. Team MT independently observed Cloud Run runtime image digest `sha256:ec5d8d3d37a6259767a9c210f4de0715e2d492f99a977d921f4c59476d96d390`. Team MT’s authenticated, read-only `docker buildx imagetools inspect` lookup confirmed that the app index lists this exact digest as its `linux/amd64` manifest. The index-to-runtime match is verified.
+
+WP08-DEPLOY-01 rollout and public smoke are verified. Deployed persistence, authenticated access and role/ownership checks remain pending, as does final runtime package exclusion under WP08-DEP-02. Team Duo L execution and sign-off, human accessibility and Product DoD review are separate pending gates.
 
 ## Accounts and starting conditions
 
