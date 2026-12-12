@@ -1,0 +1,21 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting API/database verification, not human result",
+  "RLoan": {
+    "id": "dfecb1b3-2a25-4147-b0a0-9cb9507932fe",
+    "checkedOutAt": "2026-12-10T11:50:49.996",
+    "dueAt": "2026-12-17T11:50:49.996",
+    "returnedAt": "2026-12-10T12:00:29.842",
+    "returnedById": "d3bad968-1266-4416-b662-adbf77d3db43"
+  },
+  "receivingActorVerified": "custodian@example.test",
+  "repeatReturn": {
+    "httpStatus": 409,
+    "errorCode": "LOAN_ALREADY_RETURNED"
+  },
+  "RServiceability": "SERVICEABLE",
+  "RActiveLoans": 0,
+  "domainUnchanged": true,
+  "beforeDomainDigest": "8910eeb9b055e9a082f6a60b9ca9a293ab52702f975680307209238555673496",
+  "afterDomainDigest": "8910eeb9b055e9a082f6a60b9ca9a293ab52702f975680307209238555673496"
+}

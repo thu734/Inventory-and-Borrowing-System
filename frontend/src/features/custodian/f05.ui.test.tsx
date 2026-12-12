@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { App } from '../../app/App';
+import { IntegratedFeatures as App } from '../../test/IntegratedFeatures';
 import { CustodianWorkspace } from './CustodianWorkspace';
 import { ApiError } from '../../lib/api-client';
 import userEvent from '@testing-library/user-event';
@@ -121,12 +121,10 @@ describe('F-05 focused keyboard and detail-refresh regression', () => {
     render(<CustodianWorkspace />);
     const trigger = await screen.findByRole('button', { name: /^Return$/i });
     trigger.focus(); await user.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: /^Confirm return$/i })).toHaveFocus();
-    await user.keyboard('{Tab}');
     expect(screen.getByRole('button', { name: /^Cancel$/i })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(screen.getByRole('button', { name: /^Return$/i })).toHaveFocus();
-    await user.keyboard('{Enter}'); await user.keyboard('{Enter}');
+    await user.keyboard('{Enter}'); await user.keyboard('{Tab}'); await user.keyboard('{Enter}');
     expect(await screen.findByText('No active Loans.')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Active Loans' })).toHaveFocus();
   });

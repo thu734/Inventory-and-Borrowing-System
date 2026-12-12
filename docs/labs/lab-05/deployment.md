@@ -8,13 +8,15 @@ The infrastructure follows Student Guide V1.1. BorrowBase-specific adaptations a
 
 **Canonical URL:** https://borrowbase-fniy3qjctq-as.a.run.app
 
-Cloud Run `status.url` and deployed `APP_ORIGIN` are confirmed to match this origin exactly, with no path or trailing slash. The [frontend](../../../frontend/src/lib/api-client.ts) uses relative `/api/v1` requests and same-origin cookies. The [backend](../../../backend/src/app.ts) rejects login when `Origin` differs from `APP_ORIGIN`; an alternate hostname for the same service is a different origin. Preserve exact Origin/CSRF checks and production Secure, HttpOnly, SameSite=Lax cookies.
+At the recorded Lab 5 deployment, Cloud Run `status.url` and deployed `APP_ORIGIN` matched this origin exactly, with no path or trailing slash. The [frontend](../../../frontend/src/lib/api-client.ts) uses relative `/api/v1` requests and same-origin cookies. The [backend](../../../backend/src/app.ts) rejects login when `Origin` differs from `APP_ORIGIN`; an alternate hostname for the same service is a different origin. Preserve exact Origin/CSRF checks and production Secure, HttpOnly, SameSite=Lax cookies.
 
-Manual verification on Release B confirmed Borrower login, duplicate pending-request rejection, request status `FULFILLED`, asset availability `Unavailable` and an active Loan for Demo Borrower. These observations establish the displayed checkout outcome; they do not alone show the actual Custodian action or establish additional automated/security tests. Use **Refresh Equipment** if the catalog remains stale after checkout.
+Manual verification on Release B confirmed Borrower login, duplicate pending-request rejection, request status `FULFILLED`, asset availability `Unavailable` and an active Loan for Demo Borrower. These observations establish the displayed checkout outcome; they do not alone show the actual Custodian action or establish additional automated/security tests. This is historical Release B evidence; the current shared shell invalidates catalog reads after confirmed mutations.
 
 <a id="architecture-and-resource-inventory"></a>
 
-## 2. GCP Resource Configuration
+## 2. Recorded GCP Resource Configuration
+
+This inventory records the Lab 5 environment, not a fresh cloud-state inspection. Verify the target metadata before an authorized operation.
 
 | Resource | Configuration |
 |---|---|
@@ -119,7 +121,7 @@ After migration and optional initial seed (Section 5), `npm run dev` starts the 
 node backend/dist/server.js
 ```
 
-[PR CI](../../../.github/workflows/pr-ci.yml) runs F-01–F-04 PostgreSQL suites in separate disposable databases with suite-specific guards. Follow its setup for integration testing; never target the development/demo/cloud database. `test:api` covers authentication only, and unfiltered `npm test` needs guarded database setup. CI currently omits `prisma/tests/foundation.test.ts` and `prisma/seed-tests/seed.postgres.test.ts`; a passing run does not establish execution of those suites.
+[PR CI](../../../.github/workflows/pr-ci.yml) runs unit/API/UI, guarded feature PostgreSQL suites, foundation, seed-preservation and migration checks, Docker build and the Chromium baseline. Its evidence summary enforces successful job outcomes. For local full PostgreSQL reproduction use the [README’s guarded runner](../../../README.md#isolated-postgresql-tests); do not point it at the development/demo/cloud database. `test:api` covers authentication only. Actual run results and tested revisions are recorded in [traceability](../../traceability.md#current-verification-baseline).
 
 ## 5. Database Migrations and Seeding
 
@@ -131,7 +133,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-`db:migrate` runs `prisma migrate deploy`. Cloud releases use the maintenance image containing Prisma CLI, migrations and seed tooling; the final application image excludes them. `release.sh` updates `borrowbase-migrate` to the selected maintenance digest and executes it with `--wait` before updating the service. Startup runs neither migrations nor seed. Never use database reset, schema push or production `migrate dev`.
+`db:migrate` runs `prisma migrate deploy`. Cloud releases use the maintenance image containing Prisma CLI, migrations and seed tooling; the final application image excludes them. `release.sh` updates `borrowbase-migrate` to the selected maintenance digest and runs `deploy/f06-migrate-gate.sh` with `--wait` before updating the service. The gate applies migrations and reruns the persistent due-date writer guard; see [F-06 rollout safety](../../sprints/sprint-2/f06-rollout-safety.md). Startup runs neither migrations nor seed. Never use database reset, schema push or production `migrate dev`.
 
 [Seed](../../../prisma/seed.ts) creates missing approved users/models/assets with empty-update upserts. Existing passwords, roles, serviceability, requests, Loans and sessions are preserved. Both passwords must contain at least 12 characters; all configuration is checked before writes. Seed is retryable but not one transaction, so failure can leave new records. It is not a password-reset or data-repair tool. Cloud bootstrap is a separate authorized operation, never part of routine release/recovery; do not import local fixtures into cloud SQL.
 
@@ -169,12 +171,12 @@ Use the actual assigned HTTPS origin returned by `status.url` and ensure deploye
 
 ## 7. CI/CD Release Procedure
 
-1. Synchronize `lab5-staging` with `main`, then branch for the linked Lab 5 Issue. Open a feature/fix PR into staging with teammate review and passing CI. Use a reviewed staging → main release PR, apply Lab 5 labels and preserve history. Resume the environment before merging.
-2. Every push to `main` starts [Deploy demo](../../../.github/workflows/deploy.yml). It reruns reusable CI for that main commit, then deploys through environment `demo`. Deployments are serialized with `cancel-in-progress: false`; only the deploy job has `id-token: write`, while PR CI has `contents: read`.
+1. Integrate reviewed work into the current sprint staging branch (`sprint3-staging` for the final increment). Use a separately authorized, reviewed staging → main release PR with current required checks passing. Preserve the existing environment and release history; do not use the historical `lab5-staging` branch for the final increment.
+2. Every push to `main` starts [Deploy demo](../../../.github/workflows/deploy.yml). A push limited to `README.md`, Markdown under `docs/`, or PNG/JSON/PDF under `docs/sprints/sprint-3/evidence/` skips release CI and deployment. Changes outside those paths use the normal release path. If the diff cannot be compared or classification fails to produce a valid decision, the workflow fails and blocks automatic deployment. PR checks still run. The workflow is serialized with `cancel-in-progress: false`. Only the deploy job has `id-token: write`.
 3. Build `borrowbase` from `runtime` and `borrowbase-maintenance` from `build` for `linux/amd64`, tagging both with the full source SHA. Authenticate through WIF, push, and resolve immutable digests. [release.sh](../../../deploy/release.sh) executes migrations, creates a revision without traffic, verifies its image and Ready condition, then switches and verifies 100% traffic.
 4. Require deployment and smoke success. Record the source SHA, application/maintenance digests, serving revision, URL and run link. A release-script `DEPLOYED` summary still means smoke is pending. Bootstrap and first provisioning are not invoked.
 
-The [main ruleset](https://github.com/thu734/Inventory-and-Borrowing-System/rules/27307986) requires one approval and five up-to-date checks: `Typecheck and build`, `Unit, API and UI tests`, `PostgreSQL integration tests`, `Docker build`, `CI evidence summary`; no bypass actors are configured. PR CI also runs on staging, but no effective staging rules were returned by the inspected API.
+The historical Lab 5 inspection of the [main ruleset](https://github.com/thu734/Inventory-and-Borrowing-System/rules/27307986) recorded one approval and five up-to-date checks: `Typecheck and build`, `Unit, API and UI tests`, `PostgreSQL integration tests`, `Docker build`, `CI evidence summary`; no bypass actors were configured at that inspection. Before release, inspect the effective current rules and require all configured checks and reviews; do not infer present settings from this historical record.
 
 Release B followed [feature PR #55](https://github.com/thu734/Inventory-and-Borrowing-System/pull/55) → [release PR #56](https://github.com/thu734/Inventory-and-Borrowing-System/pull/56). Both have approvals, passing checks and review comments: [#55 review comment](https://github.com/thu734/Inventory-and-Borrowing-System/pull/55#issuecomment-6946728096), [#56 review comment](https://github.com/thu734/Inventory-and-Borrowing-System/pull/56#issuecomment-6946722399). [Episode 7 Issue #35](https://github.com/thu734/Inventory-and-Borrowing-System/issues/35) remains open with no follow-up comment or PR cross-reference; its timeline records project-board activity. Its labels and both PRs' labels remain empty.
 
@@ -218,7 +220,7 @@ SQL stores application records and sessions; preserve its database and compatibl
 
 ### Rollback and roll-forward
 
-Before recovery, confirm the target was healthy and its schema, origin and secret references remain compatible. The image and matching Ready historical revision must still exist; recovery does not recreate deleted revisions or reverse migrations.
+The A/B sequence below is a historical Lab 5 recovery example, not a current approved rollback target. Before recovery, confirm the selected target was healthy and its schema, origin and secret references remain compatible. Follow [Lab 7 release safety](../lab-07/release-safety.md) and [F-06 rollout safety](../../sprints/sprint-2/f06-rollout-safety.md); an old pre-cancellation revision is not automatically compatible. The image and matching Ready historical revision must still exist; recovery does not recreate deleted revisions or reverse migrations.
 
 1. Open Actions → **Deploy demo** → **Run workflow**, select **main**, and set `release_sha` to repaired A's full SHA from Section 7. Only lowercase 40-character SHAs reachable from main are accepted.
 2. Require `Verify release`, image builds and pushes skipped; deployment and smoke must pass. Recovery reuses the existing image/revision and switches application traffic only: no migration-job update/execution, seed, bootstrap or database restore.

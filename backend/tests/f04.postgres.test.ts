@@ -223,6 +223,38 @@ describe('F-04 real PostgreSQL checkout integration', () => {
     auth.agent.post(`/api/v1/me/borrow-requests/${id}/cancel`)
       .set('Origin', origin).set('X-CSRF-Token', auth.csrf).send({});
 
+  it.each(['anonymous', 'borrower', 'inactive', 'invalid', 'revoked'] as const)(
+    'TEST-F04-12 denies %s checkout without disclosure or domain writes', async state => {
+      const asset = await createAsset(`AUTH-${state}`);
+      const pending = await createRequest(asset.id);
+      const auth = state === 'borrower' ? await login('borrower-a')
+        : state === 'inactive' || state === 'revoked' ? await login('custodian') : null;
+      if (state === 'inactive') await db.user.update({ where: { id: ids.custodian }, data: { isActive: false } });
+      if (state === 'revoked') await db.session.updateMany({ where: { userId: ids.custodian, revokedAt: null }, data: { revokedAt: new Date() } });
+      try {
+        const beforeRequest = await db.borrowRequest.findUniqueOrThrow({ where: { id: pending.id } });
+        const beforeAsset = await db.asset.findUniqueOrThrow({ where: { id: asset.id } });
+        const beforeLoans = await db.loan.findMany({ where: { assetId: asset.id } });
+        const agent = auth?.agent ?? request.agent(app);
+        const operation = agent.post(`/api/v1/custodian/borrow-requests/${pending.id}/checkout`)
+          .set('Origin', origin).set('X-CSRF-Token', auth?.csrf ?? 'invalid').send({});
+        if (state === 'invalid') operation.set('Cookie', 'cpe_session=invalid-session-token');
+        const response = await operation;
+        expect(response.status).toBe(state === 'borrower' ? 403 : 401);
+        expect(response.body.data).toBeUndefined();
+        expect(JSON.stringify(response.body)).not.toContain(pending.id);
+        expect(await db.borrowRequest.findUniqueOrThrow({ where: { id: pending.id } })).toEqual(beforeRequest);
+        expect(await db.asset.findUniqueOrThrow({ where: { id: asset.id } })).toEqual(beforeAsset);
+        expect(await db.loan.findMany({ where: { assetId: asset.id } })).toEqual(beforeLoans);
+      } finally {
+        if (state === 'inactive') await db.user.update({ where: { id: ids.custodian }, data: { isActive: true } });
+      }
+      const control = await login('custodian');
+      expect((await checkout(control.agent, control.csrf, pending.id)).status).toBe(201);
+      expect(await db.loan.count({ where: { borrowRequestId: pending.id } })).toBe(1);
+    }
+  );
+
   it('TEST-F03-10/13/15 persists owner cancellation and history without changing the Asset or creating a Loan', async () => {
     const asset = await createAsset('CANCEL-HISTORY');
     const pending = await createRequest(asset.id);
@@ -379,6 +411,78 @@ describe('F-04 real PostgreSQL checkout integration', () => {
       expect(loans).toHaveLength(1);
     }
   }, 20000);
+  it('TEST-REG-01/TEST-F04-06 proves two independent checkouts contend on the Asset lock', async () => {
+    const asset = await createAsset('TWO-CHECKOUT-LOCK');
+    const firstRequest = await createRequest(asset.id, ids.borrowerA);
+    const secondRequest = await createRequest(asset.id, ids.borrowerB);
+    const firstClient = new PrismaClient();
+    const secondClient = new PrismaClient();
+    const firstApp = buildApp(firstClient);
+    const secondApp = buildApp(secondClient);
+    let release!: () => void;
+    const locked = new Promise<void>(resolve => { release = resolve; });
+    let markLocked!: () => void;
+    const holderHasLock = new Promise<void>(resolve => { markLocked = resolve; });
+    const holder = db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Asset" WHERE "id" = ${asset.id} FOR UPDATE`;
+      markLocked();
+      await locked;
+    }, { timeout: 15000 });
+    const waitForAssetLockWaiters = async (expected: number) => {
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const rows = await db.$queryRaw<{ pid: number }[]>`
+          SELECT pid
+          FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FROM "Asset"%'
+            AND pid <> pg_backend_pid()
+        `;
+        if (new Set(rows.map(row => row.pid)).size >= expected) return rows;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      throw new Error(`Timed out waiting for ${expected} independent Asset lock waiters`);
+    };
+    try {
+      const firstCustodian = await login('custodian', firstApp);
+      const secondCustodian = await login('custodian', secondApp);
+      await holderHasLock;
+      const firstCheckout = checkout(firstCustodian.agent, firstCustodian.csrf, firstRequest.id).then(result => result);
+      await waitForAssetLockWaiters(1);
+      const secondCheckout = checkout(secondCustodian.agent, secondCustodian.csrf, secondRequest.id).then(result => result);
+      const lockWaitEvidence = await waitForAssetLockWaiters(2);
+      expect(new Set(lockWaitEvidence.map(row => row.pid)).size).toBe(2);
+      release();
+      await holder;
+      const outcomes = await Promise.all([firstCheckout, secondCheckout]);
+      expect(outcomes.map(result => result.status).sort()).toEqual([201, 409]);
+      const winner = outcomes.find(result => result.status === 201)!;
+      const loser = outcomes.find(result => result.status === 409)!;
+      expect(loser.body.error.code).toBe('ASSET_UNAVAILABLE');
+      const savedRequests = await db.borrowRequest.findMany({
+        where: { id: { in: [firstRequest.id, secondRequest.id] } },
+        orderBy: { id: 'asc' }
+      });
+      const savedLoans = await db.loan.findMany({ where: { assetId: asset.id } });
+      expect(savedLoans).toHaveLength(1);
+      expect(savedLoans[0]).toMatchObject({
+        borrowRequestId: winner.body.data.request.id,
+        assetId: asset.id,
+        borrowerId: winner.body.data.request.borrower.id
+      });
+      expect(savedRequests.filter(row => row.status === 'FULFILLED')).toHaveLength(1);
+      expect(savedRequests.filter(row => row.status === 'PENDING')).toHaveLength(1);
+      expect(savedRequests.find(row => row.status === 'PENDING')).toMatchObject({
+        fulfilledAt: null,
+        cancelledAt: null
+      });
+    } finally {
+      release();
+      await holder;
+      await firstClient.$disconnect();
+      await secondClient.$disconnect();
+    }
+  }, 30000);
   it('TEST-F04-01 lists, filters and retrieves requests', async () => {
     const firstAsset = await createAsset('LIST-A');
     const secondAsset = await createAsset('LIST-B');

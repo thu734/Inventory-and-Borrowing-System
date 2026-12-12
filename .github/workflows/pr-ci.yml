@@ -8,6 +8,7 @@ on:
       - main
       - sprint1-staging
       - sprint2-staging
+      - sprint3-staging
       - lab6-staging
       - lab7-staging
   workflow_call:
@@ -38,6 +39,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: npm run db:generate
+
+      - name: Test disposable PostgreSQL safety guards
+        run: node --test scripts/postgres-safety.test.mjs
 
       - name: Typecheck workspaces
         run: npm run typecheck
@@ -139,7 +143,10 @@ jobs:
             borrowbase_sys01_f05_ci \
             borrowbase_sys01_f06_checkout_ci \
             borrowbase_sys01_f06_loans_ci \
-            borrowbase_sys01_f07_ci
+            borrowbase_sys01_f07_ci \
+            borrowbase_sys01_f10_ci \
+            borrowbase_sys01_foundation_ci \
+            borrowbase_sys01_seed_ci
           do
             createdb --host=127.0.0.1 --username="$CI_PG_USER" \
               --maintenance-db=postgres "$database"
@@ -265,6 +272,43 @@ jobs:
           npm run db:migrate
           npm test -w backend -- tests/f07.postgres.test.ts
 
+      - name: Migrate and test F-10 reporting
+        env:
+          DATABASE_URL: postgresql://${{ env.CI_PG_USER }}:${{ env.CI_PG_PASSWORD }}@127.0.0.1:5432/borrowbase_sys01_f10_ci?schema=public
+          SYS01_TEST_DATABASE: "true"
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$DATABASE_URL"
+          npm run db:migrate
+          npm test -w backend -- tests/f10.postgres.test.ts
+
+      - name: Run owned PostgreSQL fault-injection verification
+        run: env -u PGUSER -u PGPASSWORD npm run test:postgres
+
+      - name: Migrate and test PostgreSQL foundation
+        env:
+          DATABASE_URL: postgresql://${{ env.CI_PG_USER }}:${{ env.CI_PG_PASSWORD }}@127.0.0.1:5432/borrowbase_sys01_foundation_ci?schema=public
+          SYS01_TEST_DATABASE: "true"
+          SEED_BORROWER_PASSWORD: local-borrower-password
+          SEED_CUSTODIAN_PASSWORD: local-custodian-password
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$DATABASE_URL"
+          echo "::add-mask::$SEED_BORROWER_PASSWORD"
+          echo "::add-mask::$SEED_CUSTODIAN_PASSWORD"
+          npm run db:migrate
+          npm run test:db:foundation
+
+      - name: Migrate and test seed preservation
+        env:
+          DATABASE_URL: postgresql://${{ env.CI_PG_USER }}:${{ env.CI_PG_PASSWORD }}@127.0.0.1:5432/borrowbase_sys01_seed_ci?schema=public
+          SYS01_TEST_DATABASE: "true"
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$DATABASE_URL"
+          npm run db:migrate
+          npx --no-install vitest run prisma/seed-tests/seed.postgres.test.ts
+
       - name: Test F-06 migrations and writer-cutover guard
         run: |
           set -euo pipefail
@@ -297,6 +341,51 @@ jobs:
       - name: Build production image for linux/amd64
         run: docker buildx build --platform linux/amd64 --load -t borrowbase-pr-ci:${GITHUB_SHA} .
 
+  browser-baseline:
+    name: Playwright Chromium baseline
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: npm
+
+      - name: Install locked workspaces
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
+
+      - name: Verify browser safety and listener guards
+        run: node --test scripts/postgres-safety.test.mjs scripts/e2e/safety.test.mjs scripts/e2e/listeners.test.mjs
+
+      - name: Install bundled Chromium and Linux dependencies
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Pull pinned PostgreSQL image for browser baseline
+        shell: bash
+        env:
+          POSTGRES_IMAGE: postgres:16@sha256:63e83b5a3dc36a917dccb76fe1bd2ac51f1ec9c1deb47ff20d4f04233bf6eae9
+        run: |
+          for attempt in 1 2 3; do
+            echo "Pulling pinned PostgreSQL image (attempt $attempt/3)"
+            if timeout --kill-after=5s 90s docker pull "$POSTGRES_IMAGE"; then
+              exit 0
+            fi
+            if (( attempt < 3 )); then
+              sleep "$((attempt * 5))"
+            fi
+          done
+          echo "::error::Pinned PostgreSQL image pull failed after three attempts."
+          exit 1
+
+      - name: Run guarded real-stack browser baseline
+        run: npm run test:e2e:baseline
+
   ci-evidence:
     name: CI evidence summary
     if: ${{ always() }}
@@ -306,6 +395,7 @@ jobs:
       - unit-api-ui
       - postgres-integration
       - docker-build
+      - browser-baseline
 
     runs-on: ubuntu-latest
     permissions: {}
@@ -315,6 +405,7 @@ jobs:
       UNIT_API_UI_RESULT: ${{ needs.unit-api-ui.result }}
       POSTGRES_RESULT: ${{ needs.postgres-integration.result }}
       DOCKER_RESULT: ${{ needs.docker-build.result }}
+      BROWSER_RESULT: ${{ needs.browser-baseline.result }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
     steps:
@@ -333,6 +424,7 @@ jobs:
             echo "| Unit, API and UI tests | $UNIT_API_UI_RESULT |"
             echo "| PostgreSQL integration tests | $POSTGRES_RESULT |"
             echo "| Docker build | $DOCKER_RESULT |"
+            echo "| Playwright Chromium baseline | $BROWSER_RESULT |"
             echo
             echo "Vitest counts, assertion failures, migration output, and Docker build logs are retained in the corresponding job logs."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -340,7 +432,7 @@ jobs:
       - name: Enforce required CI results
         shell: bash
         run: |
-          for result in "$BUILD_RESULT" "$UNIT_API_UI_RESULT" "$POSTGRES_RESULT" "$DOCKER_RESULT"; do
+          for result in "$BUILD_RESULT" "$UNIT_API_UI_RESULT" "$POSTGRES_RESULT" "$DOCKER_RESULT" "$BROWSER_RESULT"; do
             if [[ "$result" != "success" ]]; then
               echo "::error::A required CI check did not succeed: $result"
               exit 1

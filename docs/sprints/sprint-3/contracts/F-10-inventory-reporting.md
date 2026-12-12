@@ -1,6 +1,6 @@
 # F-10 — Inventory Reporting
 
-Status: **Selected implementation baseline, 28 November 2026, subject to normal PR review. PR #73 confirmed reporting scope; the concrete interface and performance target below are new selections. Not implemented; tests not executed. Current candidate audit on 29 November 2026 found no F-10 route, store/query, UI, test or performance harness.**
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
 
 ## Traceability and scope
 
@@ -12,9 +12,16 @@ Dependencies: F-05 returns, F-06 due/overdue, F-07 inventory, SYS-01 persistence
 
 A Custodian retrieves read-only inventory summaries from one consistent persisted-data snapshot. The report includes totals by category and serviceability, available Assets, active Loans and overdue active Loans. Confirmed Q-04 reporting scope uses serviceability categories that partition inventory. Available Assets and Assets with active Loans are disjoint, but need not cover total inventory; overdue Loans are a subset of active Loans. Reporting preserves the immutable, non-reused Asset-code identity recorded by F-07; it does not rewrite historical codes. NFR-05’s local performance contract is selected below on 28 November 2026; PR #73 is not claimed to have approved its numerical target.
 
-Route: `GET /api/v1/custodian/reports/inventory`. Reuse F-01 authentication and CUSTODIAN guard; anonymous is 401, Borrower is 403, unknown query parameters are `400 INVALID_INPUT`, and persistence failures are sanitized 500/503. Return `200 {data:{totalAssets, byCategory, byServiceability, availableAssets, activeLoans, overdueLoans}}`; category entries are `{category, count}` ordered by category ascending, `byServiceability` is an object with integer counts under `SERVICEABLE`, `MAINTENANCE` and `RETIRED`, including zeros; all totals/counts are nonnegative integers. Empty inventory returns zero totals and an empty category collection. Derive all counts from one PostgreSQL repeatable-read transaction snapshot and one captured server time for the strict overdue boundary. The UI is a read-only summary table; no reporting store or dashboard is added.
+Route: `GET /api/v1/custodian/reports/inventory`. Reuse F-01 authentication and CUSTODIAN guard; anonymous is 401, Borrower is 403, unknown query parameters are `400 INVALID_INPUT`, and persistence failures are sanitized 500/503. Return `200 {data:{totalAssets, byCategory, byServiceability, availableAssets, activeLoans, overdueLoans}}`; category entries are `{category, count}` ordered by category ascending, `byServiceability` is an object with integer counts under `SERVICEABLE`, `MAINTENANCE` and `RETIRED`, including zeros; all totals/counts are nonnegative integers. Empty inventory returns zero totals and an empty category collection. Derive all counts from one PostgreSQL repeatable-read transaction snapshot and one captured server time for the strict overdue boundary. The UI presents four read-only total values plus semantic category and serviceability tables, following approved Option E S-11. These are displays of the existing response fields, with no new metrics or reporting store.
 
-Performance contract (new selection, 28 November 2026): use SRS NFR-05’s isolated local PostgreSQL fixture of 100 Assets and 500 Loans, including all serviceability states, 20 active Loans on distinct Assets (10 overdue) and 480 returned Loans. Measure authenticated `GET /api/v1/custodian/reports/inventory` with two concurrent readers, 10 warm-up requests followed by 100 measured requests total. Time each complete HTTP request through JSON-body receipt, excluding login/setup; sorted observation 95 of 100 (nearest-rank p95) must be ≤1,000 ms with zero unexpected errors and correct counts. Record hardware, runtime/database versions, fixture, individual timings and all failures. Existing Node HTTP timing, Vitest/Supertest and disposable PostgreSQL infrastructure can support a future harness; no performance harness or result is claimed here. This is a local course-project target, not a production SLA.
+Performance contract (new selection, 28 November 2026): use SRS NFR-05’s isolated local PostgreSQL fixture of 100 Assets and 500 Loans, including all serviceability states, 20 active Loans on distinct Assets (10 overdue) and 480 returned Loans. Measure authenticated `GET /api/v1/custodian/reports/inventory` with two concurrent readers, 10 warm-up requests followed by 100 measured requests total. Time each complete HTTP request through JSON-body receipt, excluding login/setup; sorted observation 95 of 100 (nearest-rank p95) must be ≤1,000 ms with zero unexpected errors and correct counts. Record hardware, runtime/database versions, fixture, individual timings and all failures. The existing HTTP performance harness implements this measurement procedure; execution results are recorded in traceability. This is a local course-project target, not a production SLA.
+
+### Approved teammate refinements
+
+The teammate decisions supplied for WP-03 finalization approve these refinements; they do not retroactively change the historical PR #73 scope or claim implementation or execution:
+
+- Sort F-10 report categories in PostgreSQL using `COLLATE "C"`, retaining and grouping exact stored category values. This applies only to F-10 reporting; do not change database-wide collation or existing category/filter semantics.
+- Within the same Repeatable Read transaction as the report aggregates, treat any active Loan (`returnedAt IS NULL`) with `dueAt IS NULL` as a data-integrity error. Return a sanitized HTTP 500 without report data or automatic repair. A returned Loan with a null due date does not trigger this active-Loan check. No schema changes are required.
 
 ## Acceptance criteria and STS
 
@@ -29,13 +36,15 @@ Performance contract (new selection, 28 November 2026): use SRS NFR-05’s isola
 
 | Test ID | Level | Inputs | Expected outcome |
 |---|---|---|---|
-| TEST-F10-01 | API/PostgreSQL | Categorized Assets/serviceability and empty inventory | Defined response shape, category ordering and zero serviceability/totals match persistence |
-| TEST-F10-02 | PostgreSQL | Active/returned/overdue Loans | Counts reconcile; overdue is active subset |
-| TEST-F10-03 | API/security | Borrower/anonymous/Custodian and query-bearing request | 403/401/200 respectively; query parameters return 400; no writes |
+| TEST-F10-01 | API/PostgreSQL | Categorized Assets/serviceability, empty inventory, uppercase, lowercase and non-ASCII categories | Defined response shape, exact stored values and PostgreSQL `COLLATE "C"` ascending category ordering; zero serviceability/totals match persistence |
+| TEST-F10-02 | PostgreSQL | Active/returned/overdue Loans; null due dates on active and returned Loans | Counts reconcile; overdue is an active subset; invalid active null due date fails inside the report snapshot; returned null due date does not trigger that check |
+| TEST-F10-03 | API/security | Borrower/anonymous/Custodian, query-bearing request and invalid active due date | 403/401/200 respectively; query parameters return 400; active null due date returns sanitized 500 without report data; persisted domain fields are unchanged and no repair occurs |
 | TEST-F10-04 | PostgreSQL | Concurrent state changes | One internally consistent snapshot |
 | TEST-F10-05 | UI | Loading/empty/database failure | Clear recoverable states |
-| TEST-F10-06 | Performance | 100 Assets/500 Loans, 20 active/10 overdue, two readers, 10 warm-ups, 100 measured HTTP requests | Nearest-rank p95 ≤1,000 ms; zero unexpected errors; counts correct; record environment, timings and failures. NOT EXECUTED |
+| TEST-F10-06 | Performance | 100 Assets/500 Loans, 20 active/10 overdue, two readers, 10 warm-ups, 100 measured HTTP requests | Nearest-rank p95 ≤1,000 ms; zero unexpected errors; counts correct; record environment, timings and failures. |
+
+**TEST-F10-03 Option B:** Controlled active-null-due fault injection is limited to a fresh runner-owned disposable database with verified identity. The existing guarded test must restore the writer trigger and remove its rows even on failure; production fault injection and permanent schema changes are excluded. See [the recorded approval and procedure](../evidence/wp03-f10-api.md).
 
 ## Definition of Done
 
-Q-04 reporting scope confirmed; selected interface/performance baseline reviewed; contract/SDS/STS reviewed; report scope and snapshot behavior implemented; authorization/reconciliation tests pass; F-01–F-09 regression and release evidence are complete. This contract does not claim current implementation.
+Q-04 reporting scope confirmed; selected interface/performance baseline reviewed; contract/SDS/STS reviewed; report scope and snapshot behavior implemented; authorization/reconciliation tests pass; F-01–F-09 regression and release evidence are complete.

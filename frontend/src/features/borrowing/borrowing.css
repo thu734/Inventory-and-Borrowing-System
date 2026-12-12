@@ -13,9 +13,20 @@
 .borrowing .request-status.fulfilled { background: #dcfce7; color: #166534; }
 .borrowing .request-status.cancelled { background: #f1f5f9; color: #475569; }
 .cancellation-confirmation {
-  flex-basis: 100%;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
   min-width: 0;
-  margin: .75rem 0;
+  margin: 0;
+  padding: 1rem;
+  background: rgba(23, 32, 51, .55);
+}
+.cancellation-confirmation > [role="group"] {
+  width: min(100%, 32rem);
+  max-height: 90vh;
+  overflow: auto;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: .7rem;
@@ -47,3 +58,9 @@
   color: #3730a3;
 }
 .cancellation-feedback:empty { margin: 0; }
+
+@media (max-width: 560px) {
+  .record-list li { align-items: stretch; flex-direction: column; }
+  .record-list li > button { width: 100%; }
+  .cancellation-actions button { flex: 1 1 100%; }
+}

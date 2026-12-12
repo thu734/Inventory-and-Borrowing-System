@@ -1,0 +1,28 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting API/database check, not human confirmation",
+  "CRequests": [
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "status": "FULFILLED"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "status": "PENDING"
+    }
+  ],
+  "CLoan": {
+    "id": "59f0ae46-9fff-4c35-bb71-83b6a195e101",
+    "borrowRequestId": "30000000-0000-4000-8000-000000000002",
+    "checkedOutAt": "2026-12-10T11:55:55.431",
+    "returnedAt": null
+  },
+  "CLoanCount": 1,
+  "losingCheckout": {
+    "httpStatus": 409,
+    "errorCode": "ASSET_UNAVAILABLE"
+  },
+  "domainUnchanged": true,
+  "beforeDomainDigest": "726128565e276a032bd7eccf37055626124e34792a9004ca94d548750e5e8d15",
+  "afterDomainDigest": "726128565e276a032bd7eccf37055626124e34792a9004ca94d548750e5e8d15"
+}

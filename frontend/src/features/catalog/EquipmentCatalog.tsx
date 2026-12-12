@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { EquipmentDetailPage } from './EquipmentDetailPage';
 import { request } from '../../lib/api-client';
 import { openBorrowRequest } from '../borrowing/BorrowerWorkspace';
 import './catalog.css';
@@ -19,7 +20,7 @@ interface AssetListResponse {
   items: Asset[];
 }
 
-export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow: boolean; refreshVersion?: number }) {
+export function EquipmentCatalog({ canBorrow, refreshVersion = 0, active = true, detailId, routed = false }: { canBorrow: boolean; refreshVersion?: number; active?: boolean; detailId?: string; routed?: boolean }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const catalogSnapshot = useRef({ version: 0, items: [] as Asset[] });
   const [loading, setLoading] = useState(true);
@@ -37,6 +38,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
   const [detailError, setDetailError] = useState('');
 
   useEffect(() => {
+    if (!active || detailId) return;
     let cancelled = false;
 
     setLoading(true);
@@ -47,7 +49,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
         if (!cancelled) {
           catalogSnapshot.current = { version: catalogSnapshot.current.version + 1, items: data.items };
           setAssets(data.items);
-          setSelected(current => data.items.find(item => item.id === current?.id) ?? null);
+          setSelected(current => data.items.find(item => item.id === current?.id) ?? (detailId ? current : null));
         }
       })
       .catch((err: unknown) => {
@@ -66,12 +68,13 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     return () => {
       cancelled = true;
     };
-  }, [path, refresh, refreshVersion]);
+  }, [path, refresh, refreshVersion, active, detailId]);
 
-  async function viewDetails(assetId: string) {
-    if (detailLoading) return;
+  async function viewDetails(assetId: string, force = false) {
+    if (detailLoading && !force) return;
+    if (force) detailGeneration.current++;
 
-    if (selected?.id === assetId) {
+    if (selected?.id === assetId && !force) {
       setSelected(null);
       setDetailError('');
       return;
@@ -101,7 +104,7 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
           : 'Unable to load equipment details.'
       );
     } finally {
-      setDetailLoading(false);
+      if (generation === detailGeneration.current) setDetailLoading(false);
     }
   }
 
@@ -129,19 +132,23 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
     apply(encoded ? `/assets?${encoded}` : '/assets');
   }
 
+  if (detailId) return <EquipmentDetailPage key={detailId} id={detailId} canBorrow={canBorrow} active={active} refreshVersion={refreshVersion} />;
+
   return (
     <section className="equipment-catalog" aria-labelledby="catalog-title">
-      <h2 id="catalog-title">Equipment Catalog</h2>
+      <h2 id="catalog-title" className={routed ? 'wp05-visually-hidden' : undefined}>Equipment Catalog</h2>
 
       <p className="muted">
-        Browse department equipment and check its availability.
+        Find equipment, check availability and explore individual Assets.
       </p>
+
+      <p className="catalog-notice"><strong>Requests do not reserve equipment.</strong> Availability is confirmed by a Custodian at checkout.</p>
 
       <form className="catalog-filters" onSubmit={submitFilters} role="search">
         <div><label htmlFor="catalog-query">Search equipment</label>
           <input id="catalog-query" ref={searchInput} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} /></div>
         <div><label htmlFor="catalog-category">Category</label>
-          <input id="catalog-category" maxLength={80} value={category} onChange={event => setCategory(event.target.value)} /></div>
+          <input id="catalog-category" aria-describedby="category-help" maxLength={80} value={category} onChange={event => setCategory(event.target.value)} /><small id="category-help">Enter the exact category name.</small></div>
         <div><label htmlFor="catalog-availability">Availability</label>
           <select id="catalog-availability" value={availability} onChange={event => setAvailability(event.target.value)}>
             <option value="">All</option><option value="true">Available only</option><option value="false">Unavailable only</option>
@@ -174,30 +181,17 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
         <p>{path === '/assets' ? 'No equipment is currently listed.' : 'No equipment matches your filters.'}</p>
       )}
 
+      {!loading && !error && <p className="catalog-count">{assets.length} {assets.length === 1 ? 'result' : 'results'}</p>}
       {!loading && !error && assets.length > 0 && (
         <ul className="equipment-list">
           {assets.map(asset => (
             <li key={asset.id} className="equipment-item">
+              <div className="equipment-card-top"><span className="equipment-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" /></svg></span><span className={`wp05-badge ${asset.available ? 'available' : 'unavailable'}`}><span className="wp05-visually-hidden">Availability: </span>{asset.available ? 'Available' : 'Unavailable'}</span></div>
               <h3>{asset.modelName}</h3>
-
-              <p>
-                <strong>Asset Code:</strong> {asset.assetCode}
-              </p>
-
-              <p>
-                <strong>Category:</strong> {asset.category}
-              </p>
-
-              <p>
-                <strong>Condition:</strong> {asset.serviceability}
-              </p>
-
-              <p>
-                <strong>Availability:</strong>{' '}
-                {asset.available ? 'Available' : 'Unavailable'}
-              </p>
-
-              <button
+              <p className="equipment-card-meta"><span>{asset.assetCode}</span><span aria-hidden="true"> · </span><span>{asset.category}</span></p>
+              <div className="equipment-card-condition"><span>Serviceability</span><span className={`wp05-badge ${asset.serviceability.toLowerCase()}`}>{asset.serviceability}</span></div>
+              <div className="equipment-card-actions">
+              {routed ? <a className="wp05-secondary-link" href={`#/equipment/${asset.id}`}>View Details</a> : <button
                 type="button"
                 className="secondary-button"
                 onClick={() => void viewDetails(asset.id)}
@@ -206,12 +200,13 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
                 {selected?.id === asset.id
                   ? 'Hide Details'
                   : 'View Details'}
-              </button>
+              </button>}
 
 {canBorrow && asset.available && (
   <button
     type="button"
     className="primary-button"
+    aria-label={`Request ${asset.assetCode}`}
     onClick={() =>
       openBorrowRequest({
         assetId: asset.id,
@@ -221,10 +216,12 @@ export function EquipmentCatalog({ canBorrow, refreshVersion = 0 }: { canBorrow:
       })
     }
   >
-    Request {asset.assetCode}
+    Request
   </button>
 )}
 
+              </div>
+              {canBorrow && !asset.available && <p className="catalog-ineligible">{asset.serviceability === 'SERVICEABLE' ? 'Unavailable while on Loan.' : 'Unavailable in this serviceability state.'}</p>}
             </li>
           ))}
         </ul>

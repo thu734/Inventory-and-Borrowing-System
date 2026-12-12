@@ -1,21 +1,6 @@
 # F-04 — Custodian Queue, Checkout and Active Loans
 
-> **Q-02 Final Decision — 12 November 2026**
->
-> Confirmed by Member 2, the F-04 feature owner.
-> When a Custodian fulfills one BorrowRequest, competing PENDING
-> requests for the same Asset remain PENDING. They are not
-> automatically cancelled or fulfilled.
->
-> The Asset is unavailable while an active Loan exists.
-> Any later checkout must revalidate Asset eligibility.
->
-> This is the adopted Sprint 1 implementation policy.
-> Its behavior is verified by TEST-F04-07 using PostgreSQL.
-> This decision supersedes earlier draft references describing
-> Q-02 as awaiting Member 2 confirmation.
->
-Status: **implemented and integrated for Sprint 1; acceptance incomplete**. See [integrated verification](../evidence/Sprint-1-integration-verification.md) at `3710af0`; the confirmed Q-02 policy and remaining UI/verification limitations are distinguished below.
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
 
 ## Traceability and scope
 
@@ -33,7 +18,7 @@ F-04 lets a Custodian inspect department requests and active Loans and check out
 - Checkout uses one database transaction and locks the Asset first with `FOR UPDATE`, then revalidates the request and Asset state.
 - The transaction atomically changes the selected request from `PENDING` to `FULFILLED`, records `fulfilledAt` and creates exactly one active `Loan`.
 - PostgreSQL `Loan_one_active_per_asset` enforces at most one active Loan per Asset. A conflict commits no partial checkout state.
-- Q-02 implemented behavior retains competing requests `PENDING`, without automatic fulfillment, cancellation or expiry. After return, eligibility must be rechecked (S2 regression remains planned). Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. This supersedes the earlier pending-acknowledgement wording; it does not approve unrelated security/API decisions or full release acceptance.
+- Q-02 implemented behavior retains competing requests `PENDING`, without automatic fulfillment, cancellation or expiry. After return, eligibility must be rechecked (F-05 retains this policy after return). Member 2 confirmed Q-02 on November 12, 2026 in `e78dc65`: competing requests remain PENDING after checkout, the active Loan makes the Asset unavailable, and any later checkout must revalidate eligibility. See SRS Q-02 for the recorded decision.
 - Q-01 is enforced by F-03 when requests are created: duplicate `PENDING` requests for the same Borrower/Asset pair, including concurrent duplicates, are rejected. F-04 does not add a different duplicate policy.
 
 ## UI specification
@@ -85,7 +70,9 @@ All routes use `/api/v1`, JSON and the shared F-01 session, Origin/CSRF and safe
   borrowRequestId: string,
   borrower: { id: string, displayName: string },
   asset: AssetDTO,
-  checkedOutAt: string     // UTC ISO 8601
+  checkedOutAt: string,    // UTC ISO 8601
+  dueAt: string,           // F-06: checkedOutAt + 168 hours
+  overdue: boolean        // F-06: server-derived strict boundary
 }
 ```
 
@@ -94,17 +81,6 @@ Within F-04, `AssetDTO` contains `id`, `assetCode`, `modelName`, `category`, `se
 The request list rejects unknown query parameters and invalid `status` values with `400 INVALID_INPUT`. Checkout failures use the shared safe error envelope: `401 UNAUTHENTICATED`, `403 FORBIDDEN`/`ORIGIN_FORBIDDEN`/`CSRF_FORBIDDEN`, `400 INVALID_INPUT`, `404 NOT_FOUND`, `409 ASSET_UNAVAILABLE` or `REQUEST_NOT_PENDING`, and `500 INTERNAL_ERROR`. Empty lists use `items:[]`. No failure exposes SQL, stack traces, credentials or unrelated private data. A Borrower or client-supplied borrower/asset field never authorizes checkout.
 
 ## Transaction and data specification
-
-Within one PostgreSQL transaction, checkout must:
-
-1. Authenticate and authorize the active Custodian before entering the checkout service.
-2. Read the selected BorrowRequest to identify its assetId without modifying its state.
-3. Lock the associated Asset row using SELECT ... FOR UPDATE.
-4. Re-read and lock the BorrowRequest row. Verify that its status is PENDING and its assetId matches the locked Asset.
-5. Verify that the Asset is SERVICEABLE and no active Loan exists.
-6. Update the BorrowRequest to FULFILLED and record fulfilledAt.
-7. Insert exactly one active Loan with borrowRequestId, assetId, borrowerId, checkedOutById and checkedOutAt.
-8. Commit if all operations succeed. Otherwise, roll back the entire transaction.
 
 The schema and migrations provide:
 
@@ -159,27 +135,6 @@ The following cases specify F-04 verification; executed results and remaining co
 | TEST-F04-08 / AC-F04-08 | API validation and security integration | Malformed request ID, unknown request ID, invalid query parameters, invalid Origin/CSRF and simulated database failure | Submit invalid API requests and checkout operations | Return safe 400, 403, 404 or 500 responses as appropriate. No SQL, stack traces, session values or sensitive data are disclosed. No failed checkout leaves partial changes. |
 | TEST-F04-09 / AC-F04-09 | UI component and end-to-end | Custodian is logged in; seeded PENDING requests; loading, empty and conflict conditions available | Open the Custodian workspace, inspect the queue, perform checkout and test keyboard and narrow-screen navigation | Correct loading, empty, success, conflict and failure states appear. Successful checkout updates the displayed request and Loan. Controls are keyboard-accessible and responsive. |
 
-### Test execution and evidence
-
-[Integrated verification](../evidence/Sprint-1-integration-verification.md) records 5 checkout-rule, 15 API, 11 PostgreSQL and 9 UI tests passing for F-04 at `3710af0`, plus real UI checkout/Loan retrieval and browser API rejection checks. The 40 targeted tests overlap the report's 159-test total; do not add them again. No new run occurred in this editorial audit.
-
-At the November 12 baseline, AC-F04-06/NFR-04 remained partial for the synchronized-race criterion: the real PostgreSQL test uses parallel `Promise.all` calls without a barrier-controlled race. AC-F04-09 has component-state and sampled responsive/browser evidence, but full keyboard/accessibility and every browser fault state remain incomplete. Immediate catalog availability remains stale after checkout until Refresh Equipment; persisted/API state is correct. This does not relax FR-02/FR-06 or imply complete release acceptance. Q-02 is confirmed; unrelated security/API approvals and release acceptance are not established by these test results.
-
-Lab 7 cancellation-versus-checkout barrier cases now pass for both forced winners in the linked CI evidence. This does not retrospectively add a barrier to the older two-checkout test or establish complete browser accessibility. All other planned tests still require executed evidence before being marked passed.
-
-The final verification evidence must record:
-
-- Actual test file names and test IDs.
-- Commands used to run the tests.
-- The tested Git commit ID.
-- Passed, failed and skipped test counts.
-- PostgreSQL assertions for successful and rejected checkouts.
-- Backend authorization evidence for restricted operations.
-- Selected UI screenshots and acceptance-test results.
-- TDD evidence where meaningful rule tests fail before implementation and pass after correction.
-
-No test is considered passed until it has actually been executed. Failed and skipped tests must be disclosed.
-
 ## Product Definition of Done
 
 - F-01 guards and F-02/F-03 interfaces are integrated without client-controlled identity or role bypass.
@@ -203,7 +158,7 @@ The version history retains status at drafting; subsequent Lab 7 approval and im
 
 ## Lab 7 contract revision — Issue #71 (25 November 2026)
 
-TA approval: **P’ Tik**, **November 25, 2026**; the original email is not attached or independently inspected here. Current status: **contract approved in [PR #74](https://github.com/thu734/Inventory-and-Borrowing-System/pull/74); implementation approved and merged in [PR #76](https://github.com/thu734/Inventory-and-Borrowing-System/pull/76)**. [Lab 7 verification](../../../labs/lab-07/implementation-plan.md#d-current-verification-evidence--26-november-2026) records passing automated regression at staging `1c8029e`; release PR #79 and deployment remain pending. Checkout rejects `CANCELLED` requests with `409 REQUEST_NOT_PENDING`. Cancellation must: read the request to identify its Asset; begin a transaction; lock the Asset first; lock and re-read the BorrowRequest; verify the request still belongs to that Asset and is PENDING and the authenticated actor owns it; conditionally transition it to CANCELLED and persist cancelledAt; then commit. Checkout uses the same Asset-first/request-recheck order. If cancellation wins, checkout returns 409 without a Loan; if checkout wins, cancellation returns 409 without changing the FULFILLED request, fulfilledAt or Loan. Existing active-Loan uniqueness, availability, Custodian authorization, borrower/asset derivation and rollback rules remain unchanged.
+TA approval: **P’ Tik**, **November 25, 2026**; the original email is not attached or independently inspected here. Contract approved in [PR #74](https://github.com/thu734/Inventory-and-Borrowing-System/pull/74); implementation integrated through [PR #76](https://github.com/thu734/Inventory-and-Borrowing-System/pull/76) and release [PR #79](https://github.com/thu734/Inventory-and-Borrowing-System/pull/79). Checkout rejects `CANCELLED` requests with `409 REQUEST_NOT_PENDING`. Cancellation must: read the request to identify its Asset; begin a transaction; lock the Asset first; lock and re-read the BorrowRequest; verify the request still belongs to that Asset and is PENDING and the authenticated actor owns it; conditionally transition it to CANCELLED and persist cancelledAt; then commit. Checkout uses the same Asset-first/request-recheck order. If cancellation wins, checkout returns 409 without a Loan; if checkout wins, cancellation returns 409 without changing the FULFILLED request, fulfilledAt or Loan. Existing active-Loan uniqueness, availability, Custodian authorization, borrower/asset derivation and rollback rules remain unchanged.
 
 | AC | Expected behavior | STS |
 |---|---|---|

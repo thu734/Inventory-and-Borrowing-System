@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from '../../app/App';
+import { IntegratedFeatures as App } from '../../test/IntegratedFeatures';
 import { ApiError } from '../../lib/api-client';
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -221,8 +221,8 @@ describe('F-07 Inventory UI contract', () => {
     const confirm = within(region).getByRole('button', {
       name: 'Confirm retirement'
     });
-    expect(confirm).toHaveFocus();
-    expect(within(region).getByRole('group', { name: /Retire TAG/ })).toHaveTextContent('Camera');
+    expect(within(region).getByRole('button', { name: 'Keep Asset' })).toHaveFocus();
+    expect(within(region).getByRole('dialog', { name: /Retire TAG/ })).toHaveTextContent('Camera');
     expect(mocks.request.mock.calls.filter(([, o]) => o?.body)).toHaveLength(0);
     mocks.request.mockRejectedValueOnce(new ApiError(409, 'An active Loan prevents retirement.'));
     fireEvent.click(confirm);
@@ -275,11 +275,15 @@ describe('F-07 focused async and confirmation regression', () => {
     const trigger = within(region).getByRole('button', { name: 'Retire TAG' });
     trigger.focus();
     await user.keyboard('{Enter}');
+    expect(within(region).getByRole('button', { name: 'Keep Asset' })).toHaveFocus();
+    await user.tab();
+    expect(within(region).getByRole('button', { name: 'Confirm retirement' })).toHaveFocus();
     await user.tab();
     expect(within(region).getByRole('button', { name: 'Keep Asset' })).toHaveFocus();
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Escape}');
     expect(trigger).toHaveFocus();
     await user.keyboard('{Enter}');
+    await user.tab();
     await user.keyboard('{Enter}');
     await waitFor(() =>
       expect(within(region).getByText('RETIRED', { selector: 'p' })).toBeVisible()

@@ -31,6 +31,7 @@ function start(
     input: RequestInfo | URL,
     init?: RequestInit
   ) => {
+    if (String(input) === `/api/v1/assets/${unit.id}`) return Promise.resolve(reply({ ...unit, available: true, serviceability: 'SERVICEABLE' }));
     if (String(input) === '/api/v1/assets') {
       return Promise.resolve(reply({ items: [] }));
     }
@@ -52,7 +53,7 @@ describe('F-03 Borrower UI',()=>{
     let resolve!: (r: Response) => void;
     const cancelled = { ...record, status: 'CANCELLED', cancelledAt: '2026-11-25T10:00:00Z' };
     const fetcher = start([async () => reply({items:[record]}), () => new Promise(done => { resolve = done; }), async () => reply({items:[cancelled]})]);
-    fireEvent.click(await screen.findByRole('button', {name:'My Requests'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Requests' }));
     fireEvent.click(await screen.findByRole('button', {name:'Cancel request'}));
     expect(fetcher).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', {name:'Confirm cancellation'}));
@@ -60,12 +61,12 @@ describe('F-03 Borrower UI',()=>{
     expect(fetcher.mock.calls[2][0]).toBe(`/api/v1/me/borrow-requests/${record.id}/cancel`);
     expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({});
     resolve(reply(cancelled));
-    expect(await screen.findByText('CANCELLED')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('CANCELLED')).toBeVisible());
     expect(screen.queryByRole('button', {name:'Cancel request'})).not.toBeInTheDocument();
   });
   it('shows cancellation errors and offers refresh', async () => {
     start([async () => reply({items:[record]}), async () => reply('Request is no longer pending.', 409)]);
-    fireEvent.click(await screen.findByRole('button', {name:'My Requests'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Requests' }));
     fireEvent.click(await screen.findByRole('button', {name:'Cancel request'}));
     fireEvent.click(screen.getByRole('button', {name:'Confirm cancellation'}));
     expect(await screen.findByRole('alert')).toHaveTextContent('no longer pending');
@@ -74,21 +75,22 @@ describe('F-03 Borrower UI',()=>{
   it('UI-01 own requests has loading and empty states',async()=>{
     let resolve!:(r:Response)=>void;
     start([()=>new Promise(done=>{resolve=done;})]);
-    fireEvent.click(await screen.findByRole('button',{name:'My Requests'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Requests' }));
     expect(await screen.findByRole('status', { name: '' })).toHaveTextContent('Loading');
     resolve(reply({items:[]}));expect(await screen.findByText('No requests yet.')).toBeInTheDocument();
   });
   it('UI-01 request list opens saved detail and shows status',async()=>{
     start([async()=>reply({items:[record]}),async()=>reply(record)]);
-    fireEvent.click(await screen.findByRole('button',{name:'My Requests'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Requests' }));
     fireEvent.click(await screen.findByRole('button',{name:/F03-UNIT/}));
     expect(await screen.findByRole('heading',{name:'Request detail'})).toBeInTheDocument();
-    expect(screen.getByText('PENDING')).toBeInTheDocument();
+    expect(await screen.findByText('PENDING')).toBeInTheDocument();
   });
   it('UI-01 selected Asset submits only assetId once with CSRF and shows saved result',async()=>{
     window.location.hash=`request?assetId=${unit.id}&assetCode=F03-UNIT`;
     let resolve!:(r:Response)=>void;const fetcher=start([()=>new Promise(done=>{resolve=done;})]);
-    fireEvent.click(await screen.findByRole('button',{name:'Submit request'}));
+    await waitFor(() => expect(screen.getByRole('button', {name:'Submit request'})).toBeEnabled());
+    fireEvent.click(screen.getByRole('button',{name:'Submit request'}));
     expect(screen.getByRole('button',{name:'Submitting…'})).toBeDisabled();
     expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({assetId:unit.id});
     expect(fetcher.mock.calls[1][1].headers['X-CSRF-Token']).toBe('csrf');
@@ -97,42 +99,45 @@ describe('F-03 Borrower UI',()=>{
   });
   it('UI-02 uncertain mutation does not retry automatically',async()=>{
     window.location.hash=`request?assetId=${unit.id}`;const fetcher=start([async()=>{throw new TypeError('network');}]);
-    fireEvent.click(await screen.findByRole('button',{name:'Submit request'}));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check My Requests');expect(fetcher).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.getByRole('button', {name:'Submit request'})).toBeEnabled());
+    fireEvent.click(screen.getByRole('button',{name:'Submit request'}));
+    expect(await screen.findByText(/Check My Requests/)).toBeVisible();expect(fetcher).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button',{name:'Submit request'})).toBeDisabled();
   });
   it.each([403,409,500])('UI-02 safe failure %s is visible',async status=>{
     window.location.hash=`request?assetId=${unit.id}`;start([async()=>reply(status===403?'You do not have permission.':'Request cannot be saved.',status)]);
-    fireEvent.click(await screen.findByRole('button',{name:'Submit request'}));
-    expect(await screen.findByRole('alert')).toHaveTextContent(status===403?'permission':'cannot be saved');
+    await waitFor(() => expect(screen.getByRole('button', {name:'Submit request'})).toBeEnabled());
+    fireEvent.click(screen.getByRole('button',{name:'Submit request'}));
+    expect(await screen.findByText(status===403?/permission/:/cannot be saved/)).toBeVisible();
   });
   it('UI-03 active Loans list opens checkout detail',async()=>{
     const saved={id:record.id,borrowRequestId:unit.id,checkedOutAt:record.createdAt,dueAt:'2026-11-14T00:00:00Z',overdue:false,asset:unit};
     start([async()=>reply({items:[saved]}),async()=>reply(saved)]);
-    fireEvent.click(await screen.findByRole('button',{name:'My Active Loans'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Loans' }));
     fireEvent.click(await screen.findByRole('button',{name:/F03-UNIT/}));
     expect(await screen.findByRole('heading',{name:'Active Loan detail'})).toBeInTheDocument();
-    expect(screen.getByText(/Checked out/)).toBeInTheDocument();
+    expect(await screen.findByText(/Checked out/)).toBeInTheDocument();
   });
   it('Custodian has no Borrower controls',async()=>{
     start([],'CUSTODIAN');await screen.findByRole('button',{name:'Sign out'});
-    expect(screen.queryByRole('button',{name:'My Requests'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My Requests' })).not.toBeInTheDocument();
   });
   it('UI-02 invalid Asset selection is not submitted',async()=>{
     window.location.hash='request?assetId=invalid';const fetcher=start([]);
-    expect(await screen.findByRole('alert')).toHaveTextContent('valid Asset');
+    expect(await screen.findByRole('heading', { name: 'Not found' })).toBeVisible();
     expect(screen.queryByRole('button',{name:'Submit request'})).not.toBeInTheDocument();expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it('UI-02 server validation is displayed without retry',async()=>{
     window.location.hash=`request?assetId=${unit.id}`;const fetcher=start([async()=>reply('Select a valid asset.',400)]);
-    fireEvent.click(await screen.findByRole('button',{name:'Submit request'}));
+    await waitFor(() => expect(screen.getByRole('button', {name:'Submit request'})).toBeEnabled());
+    fireEvent.click(screen.getByRole('button',{name:'Submit request'}));
     expect(await screen.findByRole('alert')).toHaveTextContent('valid asset');expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('UI-02 stale session triggers auth bootstrap and clears protected content',async()=>{
     start([async()=>reply('Please sign in.',401),async()=>reply('Please sign in.',401)]);
-    fireEvent.click(await screen.findByRole('button',{name:'My Requests'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Requests' }));
     expect(await screen.findByRole('heading',{name:'Sign in'})).toBeInTheDocument();
-    expect(screen.queryByRole('button',{name:'My Requests'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My Requests' })).not.toBeInTheDocument();
   });
   it('UI-03 refresh/remount reads persisted list again',async()=>{
     window.location.hash='requests';const fetcher=start([async()=>reply({items:[record]})]);
@@ -141,7 +146,7 @@ describe('F-03 Borrower UI',()=>{
   });
   it('UI-02 failed list GET can be retried explicitly',async()=>{
     start([async()=>reply('Unable to load records.',500),async()=>reply({items:[]})]);
-    fireEvent.click(await screen.findByRole('button',{name:'My Active Loans'}));
+    fireEvent.click(await screen.findByRole('link', { name: 'My Loans' }));
     fireEvent.click(await screen.findByRole('button',{name:'Try again'}));
     expect(await screen.findByText('No active Loans.')).toBeInTheDocument();
   });
@@ -186,14 +191,13 @@ describe('cancellation accessibility and recovery', () => {
     trigger.focus();
     await user.keyboard('{Enter}');
     const group = screen.getByRole('group', { name: 'Cancel request for F03-UNIT?' });
-    expect(within(group).getByRole('heading')).toHaveFocus();
+    expect(within(group).getByRole('heading')).toBeVisible();
     expect(group).toHaveTextContent('history');
-    await user.tab();
     expect(within(group).getByRole('button', { name: 'Keep request' })).toHaveFocus();
     await user.keyboard(' ');
     expect(screen.queryByRole('group', { name: 'Cancel request for F03-UNIT?' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel request' })).toHaveFocus();
-    expect(screen.getByText('PENDING')).toBeInTheDocument();
+    expect(await screen.findByText('PENDING')).toBeInTheDocument();
     expect(mutation).not.toHaveBeenCalled();
   });
 
@@ -206,7 +210,7 @@ describe('cancellation accessibility and recovery', () => {
     await user.click(confirm);
     const status = screen.getByRole('status', { name: 'Cancellation update' });
     expect(status).toHaveTextContent('Cancelling request for F03-UNIT');
-    expect(status).toHaveFocus();
+    expect(screen.getByRole('status', { name: 'Cancellation progress' })).toHaveFocus();
     expect(status).not.toHaveTextContent('has been cancelled');
     expect(screen.getByRole('button', { name: 'Cancelling…' })).toBeDisabled();
     await user.dblClick(screen.getByRole('button', { name: 'Cancelling…' }));
@@ -219,12 +223,12 @@ describe('cancellation accessibility and recovery', () => {
     await act(async () => resolve(reply({ ...record, status: 'CANCELLED', cancelledAt: '2026-11-25T10:00:00Z' })));
     await waitFor(() => expect(status).toHaveTextContent('has been cancelled'));
     expect(status).toHaveFocus();
-    expect(await screen.findByText('CANCELLED')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('CANCELLED')).toBeVisible());
     expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
     expect(screen.getByText(/Cancelled:/).querySelector('time')).toHaveAttribute('dateTime', '2026-11-25T10:00:00Z');
     app.unmount();
     app.mount();
-    expect(await screen.findByText('CANCELLED')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('CANCELLED')).toBeVisible());
     expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
   });
 
@@ -233,13 +237,13 @@ describe('cancellation accessibility and recovery', () => {
     cancellationApp();
     await user.click(await screen.findByRole('button', { name: /F03-UNIT/ }));
     await screen.findByRole('heading', { name: 'Request detail' });
-    await user.click(screen.getByRole('button', { name: 'Cancel request' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel request' }));
     await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
     await screen.findByRole('heading', { name: 'My Requests' });
     const status = screen.getByRole('status', { name: 'Cancellation update' });
     expect(status).toHaveTextContent('has been cancelled');
     expect(status).toHaveFocus();
-    expect(await screen.findByText('CANCELLED')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('CANCELLED')).toBeVisible());
   });
 
   it('does not steal focus or change views when a cancellation completes after navigation', async () => {
@@ -248,12 +252,12 @@ describe('cancellation accessibility and recovery', () => {
     cancellationApp(record, () => new Promise<Response>(done => { resolve = done; }));
     await user.click(await screen.findByRole('button', { name: 'Cancel request' }));
     await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
-    const loans = screen.getByRole('button', { name: 'My Active Loans' });
+    const loans = screen.getByRole('link', { name: 'My Loans' });
     await user.click(loans);
-    await screen.findByRole('heading', { name: 'My Active Loans' });
+    await screen.findByRole('heading', { name: 'My Loans' });
     await act(async () => resolve(reply({ ...record, status: 'CANCELLED', cancelledAt: '2026-11-25T10:00:00Z' })));
-    expect(window.location.hash).toBe('#loans');
-    expect(loans).toHaveFocus();
+    expect(window.location.hash).toBe('#/my-loans');
+    expect(screen.getByRole('heading', { name: 'My Loans', level: 1 })).toHaveFocus();
     expect(screen.getByRole('status', { name: 'Cancellation update' })).toBeEmptyDOMElement();
   });
 
@@ -262,7 +266,7 @@ describe('cancellation accessibility and recovery', () => {
     const app = cancellationApp(record, async () => reply('Request is no longer pending.', 409));
     await user.click(await screen.findByRole('button', { name: /F03-UNIT/ }));
     await screen.findByRole('heading', { name: 'Request detail' });
-    await user.click(screen.getByRole('button', { name: 'Cancel request' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel request' }));
     await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
     expect(await screen.findByRole('button', { name: 'Refresh requests' })).toHaveFocus();
     app.setRecord({ ...record, status: 'FULFILLED' });
@@ -290,7 +294,7 @@ describe('cancellation accessibility and recovery', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Cancel request' }));
     await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(status === 0 ? 'Cannot reach' : status === 409 ? 'no longer pending' : 'could not be completed');
+    expect(await screen.findByText(status === 0 ? /Cannot reach/ : status === 409 ? /no longer pending/ : /Cancellation could not be completed/)).toBeVisible();
     const refresh = screen.getByRole('button', { name: 'Refresh requests' });
     expect(refresh).toHaveFocus();
     expect(screen.getByRole('status', { name: 'Cancellation update' })).toBeEmptyDOMElement();

@@ -1,13 +1,13 @@
 # F-05 — Equipment Returns
 
+This contract defines the implemented feature behavior. Actual test mappings, results and versions are maintained in [traceability](../../../traceability.md) and the [per-AC inventory](../../sprint-3/evidence/wp08-per-ac-inventory.md).
+
 - Contract version: 0.2
 - STS version: 0.2
 - Revision date: 2026-11-24
 - Author: Thu Thu Wai - 3486
 - Reviewer: MoeD3482; approved baseline `b54f722` in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73), 26 November 2026 (Asia/Bangkok)
-Historical approval status: baseline contract/STS approved in PR #73; at that time it was not implemented and tests were not executed. Current clarifications are the selected implementation baseline, subject to normal PR review.
-
-Current implementation audit (29 November 2026): candidate `81f6245` implements the return route/store and UI. Frontend and guarded PostgreSQL assertions passed locally; see the [acceptance matrix](../../../traceability.md#follow-up-execution-and-acceptance-matrix) for limits. This is not release acceptance.
+Historical approval status: baseline contract/STS approved in PR #73; at that time it was not implemented and tests were not executed. Subsequent clarifications retain their own review history.
 
 ## Traceability and layer impact
 
@@ -25,7 +25,7 @@ An active CUSTODIAN submits `{}` for an active Loan. The server derives `returne
 
 State is `active (returnedAt NULL) -> returned (returnedAt, returnedById set)`. Return does not change serviceability. Availability is derived from SERVICEABLE plus no active Loan. Competing PENDING requests remain unchanged. Concurrent return/checkout is serialized by Asset-first locking and the active-Loan constraint; no duplicate active Loan or partial request transition is allowed. Return-before-checkout is rejected with `409 INVALID_LOAN_STATE`.
 
-Success is `200 {data: LoanProjection}`. `LoanProjection` reuses the [F-04 ActiveLoanDTO and AssetDTO](../../sprint-1/contracts/F-04-custodian-checkout.md#api-specification) and adds return fields:
+Success is `200 {data: LoanProjection}`. `LoanProjection` shares the identity and Asset fields defined by [F-04](../../sprint-1/contracts/F-04-custodian-checkout.md#api-specification), with return fields as specified below. It does not include the F-06 dueAt/overdue additions to active-Loan responses:
 
 ```text
 {
@@ -80,4 +80,4 @@ Client borrower, Asset, receiver and timestamp fields are not accepted. The Cust
 
 ## Definition of Done
 
-Versioned contract/STS reviewed; implementation and API/UI/database integration complete; authorization, rollback, timestamp, state, concurrency and PostgreSQL tests pass; Sprint 1 regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded. Current status is documentation-ready only; no implementation or execution evidence is claimed.
+Versioned contract/STS reviewed; implementation and API/UI/database integration complete; authorization, rollback, timestamp, state, concurrency and PostgreSQL tests pass; Sprint 1 regression, typecheck, build and CI pass; teammate review, sprint-staging integration and release smoke/persistence evidence are recorded.

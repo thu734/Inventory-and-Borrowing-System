@@ -1,0 +1,36 @@
+{
+  "candidate": "5d8e482662ed5945dd49fbcef9e277c53fad0e2f",
+  "origin": "assistant supporting backend verification, not human confirmation",
+  "RRequest": {
+    "id": "30000000-0000-4000-8000-000000000004",
+    "status": "FULFILLED"
+  },
+  "RLoan": {
+    "id": "dfecb1b3-2a25-4147-b0a0-9cb9507932fe",
+    "borrowRequestId": "30000000-0000-4000-8000-000000000004",
+    "assetId": "20000000-0000-4000-8000-000000000005",
+    "borrowerId": "7f2c9c07-df46-47ae-bcd5-2aa873a848b1",
+    "checkedOutById": "d3bad968-1266-4416-b662-adbf77d3db43",
+    "checkedOutAt": "2026-12-10T11:50:49.996",
+    "dueAt": "2026-12-17T11:50:49.996",
+    "returnedAt": null
+  },
+  "fulfilledCancellation": {
+    "httpStatus": 409,
+    "errorCode": "REQUEST_NOT_PENDING"
+  },
+  "domainUnchanged": true,
+  "beforeDomainDigest": "2b848c9242bdf29d3d9a26a86e62451807310c8419e039a5758c9e15fab0cb3e",
+  "afterDomainDigest": "2b848c9242bdf29d3d9a26a86e62451807310c8419e039a5758c9e15fab0cb3e",
+  "CStartingRequests": [
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "status": "PENDING"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "status": "PENDING"
+    }
+  ],
+  "CActiveLoans": 0
+}
