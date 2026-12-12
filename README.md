@@ -1,6 +1,6 @@
 # BorrowBase
 
-BorrowBase is a hypothetical KMUTT Computer Engineering equipment lending system built for CPE 334. It uses synthetic accounts and equipment data, not real university integrations.
+BorrowBase is an equipment lending system built for CPE 334. Borrowers find and request equipment, and Custodians manage checkout, returns and inventory. The demo models a KMUTT Computer Engineering lab using synthetic accounts and equipment data.
 
 ## Assessed release
 
@@ -10,42 +10,34 @@ BorrowBase is a hypothetical KMUTT Computer Engineering equipment lending system
 
 ## Features
 
-The Sprint 3 release includes F-01–F-10 and the approved Lab 7 cancellation change.
+| Feature | What it does |
+|---|---|
+| F-01 · Authentication and access control | Sign in and out with database-backed sessions. The API enforces Borrower and Custodian permissions and record ownership. |
+| F-02 · Equipment catalog and availability | Browse physical Assets and see availability derived from serviceability and active Loans. |
+| F-03 · Borrowing requests | Submit and track requests, reject duplicate Pending requests for the same Borrower and Asset, and cancel your own Pending requests. |
+| F-04 · Custodian checkout | Check out an eligible Asset, fulfill the selected request and create one active Loan in a single transaction. |
+| F-05 · Equipment returns | Record the return time and receiving Custodian, then recalculate availability from the Asset's serviceability. |
+| F-06 · Due dates and overdue status | Set the due time 168 hours after checkout, display it in Bangkok time and mark active Loans overdue after the deadline. |
+| F-07 · Inventory administration | Manage equipment models, physical Assets and serviceability while preserving Asset codes and historical references. |
+| F-08 · Catalog search and filtering | Search by Asset code or model name and combine category and availability filters. |
+| F-09 · Completed borrowing history | Retrieve completed Loans, timestamps and recorded Custodian attribution. Borrowers see their own history and Custodians see department history. |
+| F-10 · Inventory reporting | Give Custodians inventory, availability and active/overdue Loan summaries from a consistent database snapshot. |
 
-### Implemented in Sprint 1
+## Borrowing lifecycle
 
-- **SYS-01 — Database Foundation:** PostgreSQL database, Prisma schema and migrations, synthetic seed data, and data integrity constraints.
-- **F-01 — Authentication and Role-Based Access Control:** Borrower and Custodian login, logout, database-backed sessions, authentication guards, role authorization, and Origin/CSRF protection.
-- **F-02 — Equipment Catalog and Availability:** Browse equipment, view Asset details, and check availability based on serviceability and active Loans.
-- **F-03 — Borrowing Request Management:** Borrowers can submit equipment requests, cancel their own pending requests and view their borrowing records.
-- **F-04 — Custodian Checkout and Loan Creation:** Custodians can review pending requests, check out eligible Assets, and create active Loan records using a database transaction.
-
-### Sprint 1 Borrowing Workflow
-
-1. The Borrower signs in.
-2. The Borrower browses the Equipment Catalog.
-3. The Borrower selects available equipment and submits a borrowing request.
-4. The request is stored with PENDING status.
-5. The Custodian signs in and reviews pending requests.
-6. The Custodian checks out eligible equipment.
-7. The request changes to FULFILLED and an active Loan is created.
-8. The equipment becomes unavailable while the Loan is active.
-9. The Borrower can view the active Loan in the application.
-
-### Integrated Sprint 2–3 capabilities
-
-- **F-05/F-06:** returns, 168-hour due dates and derived overdue status.
-- **F-07/F-08:** inventory administration, catalog search/filtering and refresh after confirmed changes.
-- **F-09/F-10:** completed borrowing history and Custodian inventory reporting.
-- Task-based role navigation and responsive pages.
+1. The Borrower signs in, finds an available Asset and submits a request. The request is Pending and does not reserve the Asset. The Borrower can cancel it while it is Pending.
+2. A Custodian checks out the Asset after the API rechecks eligibility. Checkout fulfills the selected request, creates an active Loan and makes the Asset unavailable. Competing requests remain Pending.
+3. The Borrower can view the active Loan and its due time in Bangkok time. The Loan becomes overdue once that time has passed.
+4. A Custodian records the return. The Loan leaves the active list and the Asset becomes available again if it is Serviceable.
+5. The Borrower can retrieve the completed Loan in their own history. Custodians can view department history and reconcile inventory and Loan counts in Reports.
 
 ## Technology stack
 
-- Frontend: React, TypeScript and Vite.
-- Backend: Node.js, Express, TypeScript and Argon2id password hashing.
-- Database: PostgreSQL and Prisma.
-- Tests: Vitest, Supertest and Testing Library; frontend tests use jsdom and mocked API calls.
-- Package management: npm workspaces with a shared lockfile.
+- **Frontend** — React and TypeScript, built with Vite.
+- **Backend** — Node.js and Express with TypeScript, Argon2id password hashing and database-backed sessions.
+- **Data** — PostgreSQL and Prisma, with committed migrations and synthetic seed data.
+- **Verification** — Vitest, Supertest and Testing Library, plus PostgreSQL integration tests and Playwright browser scenarios.
+- **Delivery** — npm workspaces and a shared lockfile, Docker and Compose, GitHub Actions, Cloud Run and Cloud SQL. The deployed service serves the built frontend and API on the same origin.
 
 ## Prerequisites
 
@@ -55,7 +47,7 @@ The Sprint 3 release includes F-01–F-10 and the approved Lab 7 cancellation ch
 
 Run all commands from the repository root unless noted otherwise.
 
-For isolated Docker setup on macOS, use the [WP-08 setup procedure](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#member-2-prepare-an-isolated-environment-for-independent-testers) and [sanitized Compose template](compose.wp08-uat.yaml). It includes locally generated configuration, migration/seed, fixtures and readiness checks without requiring host Node/PostgreSQL. Preserve the existing UAT environment. The [Lab 5 Docker runbook](docs/labs/lab-05/docker.md) retains the separate fixed-name local configuration; do not combine it with the isolated template. Deployment and post-deployment procedures are in the [deployment runbook](docs/labs/lab-05/deployment.md) and [final release and UAT checklist](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#final-release-and-uat-checklist); production execution requires separate authorization.
+For an isolated Docker environment, use the [WP-08 setup procedure](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#member-2-prepare-an-isolated-environment-for-independent-testers) with [`compose.wp08-uat.yaml`](compose.wp08-uat.yaml). It covers configuration, migrations, seeding, fixtures and readiness without host Node.js or PostgreSQL. The [local Docker runbook](docs/labs/lab-05/docker.md) documents the separate fixed-name setup. Keep the two environments separate and preserve existing UAT data.
 
 ## Local setup
 
@@ -156,27 +148,23 @@ npx --no-install playwright install chromium
 npm run test:e2e:baseline
 ```
 
-See the [browser test plan](docs/sprints/sprint-3/browser-test-plan.md) for B-01–B-12 and the [WP-02 record](docs/sprints/sprint-3/evidence/wp02-browser-baseline.md) for the separate startup-only probe and historical runs.
+See the [browser test plan](docs/sprints/sprint-3/browser-test-plan.md) for B-01–B-12.
 
-## Project Structure
+## Project structure
 
 ```text
-.
-├── backend/
-│   ├── src/                         Express API, authentication and configuration
-│   └── tests/                       Unit, API and PostgreSQL integration tests
-├── frontend/
-│   └── src/                         React UI, API client, styles and UI tests
-├── prisma/
-│   ├── schema.prisma                Shared database models
-│   ├── migrations/                  Committed PostgreSQL migrations
-│   ├── seed.ts                      Synthetic accounts and equipment fixtures
-│   └── tests/                       Database-foundation regression tests
-├── docs/                            SRS, features, traceability and database guide
-│   └── sprints/                     Feature contracts and verification evidence
-├── artifacts/screenshots/sprint-1/f01/  Five browser QA screenshots
-├── .env.example                     Local database and seed configuration template
-└── package.json                     Workspace configuration and shared commands
+backend/                Express API, domain services and backend tests
+frontend/               React application, API client and UI tests
+prisma/                 Schema, migrations, synthetic seed and database tests
+scripts/                Guarded PostgreSQL and browser test runners
+deploy/                 Release, migration and smoke-check tooling
+.github/workflows/      PR verification and deployment workflows
+docs/                   Requirements, design, contracts, runbooks and evidence
+Dockerfile              Application and maintenance images
+compose.wp08-uat.yaml    Isolated synthetic test environment
+compose.yaml            Fixed-name local Docker environment
+package.json            Workspace scripts and tooling
+package-lock.json       Locked workspace dependencies
 ```
 
 ## Documentation
@@ -187,11 +175,11 @@ See the [browser test plan](docs/sprints/sprint-3/browser-test-plan.md) for B-01
 - [System-Level SDS](docs/system-sds.md)
 - Feature contracts: [F-01–F-04](docs/sprints/sprint-1/contracts/), [F-05–F-08](docs/sprints/sprint-2/contracts/), [F-09–F-10](docs/sprints/sprint-3/contracts/)
 - [SYS-01 database setup and integrity documentation](docs/sys01-database.md)
-- [Lab 5 implementation plan](docs/labs/lab-05/implementation-plan.md)
-- [Lab 5 deployment document](docs/labs/lab-05/deployment.md)
+- [UI specification](docs/ui-spec.md)
+- [Deployment runbook](docs/labs/lab-05/deployment.md) and [release and UAT checklist](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#final-release-and-uat-checklist). Production execution requires separate authorization.
 
 ## Limitations
 
 - [Deployed session checks](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#deployed-authentication-session-security-and-access-verification) cover HTTPS cookie attributes, authenticated access and logout within their recorded scope.
-- Login limiting is process-local, not distributed.
+- Login limiting is process-local and resets on process restart.
 - Recorded dependency exposure and owner dispositions are maintained in the [acceptance risk register](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#dependency-exposure).
