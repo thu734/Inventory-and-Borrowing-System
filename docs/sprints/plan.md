@@ -29,7 +29,23 @@ Sprint 1 includes SYS-01 and F-01 through F-04. SYS-01 provides PostgreSQL persi
 | **Sprint 2**<br> Checkpoint: **November 29, 2026** | Complete the operational loan lifecycle and maintainable catalog | **F-05** Equipment Return<br> **F-06** Due Dates and Overdue Behavior<br> **F-07** Inventory Administration<br> **F-08** Catalog Search and Filtering<br> SYS-01 schema/migration evolution<br> SYS-02 Lab 5 deployment and quality work | A Custodian can return an active Loan once, with availability recomputed from serviceability. Due-date and overdue behavior is enabled under Q-03 after the required Sprint 1 loan backfill. Custodians can maintain models/Assets without damaging historical references, and users can search/filter the catalog. |
 | **Sprint 3**<br> Checkpoint: **December 13, 2026** | Deliver accountable history, reporting and release hardening | **F-09** Borrowing History<br> **F-10** Inventory Reporting<br> SYS-01/SYS-02 regression, performance, usability, security and deployment hardening | Borrowers can view only their completed history, Custodians can view department history and reports, and inventory/loan/overdue summaries reconcile with persisted data. The complete system is regression-tested and prepared for the final delivery review. |
 
-## Current candidate audit — 29 November 2026
+## Recorded releases and completion
+
+| Scope | Main release and date (ICT) | Completion record |
+|---|---|---|
+| Sprint 1 | [PR #25](https://github.com/thu734/Inventory-and-Borrowing-System/pull/25), `8d354dd`, 13 November 2026 | F-01–F-04 and SYS-01 integrated. [Sprint 1 verification](sprint-1/evidence/Sprint-1-integration-verification.md) retains its original run versions. |
+| Lab 7 change | [PR #79](https://github.com/thu734/Inventory-and-Borrowing-System/pull/79), `7daa6a9`, 27 November 2026 | Owner-only cancellation and cancelled-checkout rejection integrated. [Lab 7 evidence](../labs/lab-07/implementation-plan.md) retains the distinct contract and execution history. |
+| Sprint 2 | [PR #95](https://github.com/thu734/Inventory-and-Borrowing-System/pull/95), `89b448e`, 29 November 2026 | F-05–F-08 integrated. [Sprint 2 baseline and gaps](../traceability.md#deliverable-2-d45-reconciliation-at-the-historical-sprint-3-candidate) preserve earlier partial verification. |
+| Sprint 3 | [PR #122](https://github.com/thu734/Inventory-and-Borrowing-System/pull/122), `87e04e5`, 12 December 2026 | F-09/F-10 and release hardening integrated. [WP-08](sprint-3/evidence/wp08-acceptance-handoff.md#final-acceptance-status) records deployed technical verification and Duo L acceptance. |
+
+Two reviewed implementation chains support Part B:
+
+| Sprint | Issue and implementation review | Integration and release |
+|---|---|---|
+| 2 | [Issue #83](https://github.com/thu734/Inventory-and-Borrowing-System/issues/83) → [PR #89](https://github.com/thu734/Inventory-and-Borrowing-System/pull/89), `feature/f06-due-dates-overdue` by MoeD3482. Thu Thu Wai reviewed commit `67bc36f` for the approved due-date boundary, authorization and migration preservation. | `f85c50e` on `sprint2-staging`, 29 November, then [PR #95](https://github.com/thu734/Inventory-and-Borrowing-System/pull/95). |
+| 3 | [Issue #108](https://github.com/thu734/Inventory-and-Borrowing-System/issues/108) → [PR #116](https://github.com/thu734/Inventory-and-Borrowing-System/pull/116), `feature/s3-f10-reporting-ui` by Thu Thu Wai. MoeD3482 requested stronger B-12 coverage and approved `e10ea02` after the assertion and active-report refresh corrections. | `e5b77ea` on `sprint3-staging`, 5 December, then [PR #122](https://github.com/thu734/Inventory-and-Borrowing-System/pull/122). |
+
+## Historical candidate audit — 29 November 2026
 
 Historical sections below preserve the earlier implementation-pending statements. Candidate `81f6245` implements F-05 through F-08 and a bounded F-09 history workflow. Local PostgreSQL, non-PostgreSQL and UI tests passed as recorded in the [acceptance matrix](../traceability.md#follow-up-execution-and-acceptance-matrix); some acceptance and regression evidence remains partial. F-10 remains planned. This does not claim Sprint completion, CI success, deployment, reviewer approval or acceptance.
 
@@ -66,9 +82,9 @@ Every sprint preserves the SRS-to-feature-to-verification traceability. Completi
 - Full regression, accessibility, security, performance and safe-error checks are recorded.
 - The final deliverable is reproducible from a clean checkout and ready for final review.
 
-## 5. Sprint 2 implementation plan
+## 5. Historical Sprint 2 implementation plan
 
-Status: F-05–F-08 contract/STS baseline and selected Q-03/Q-04 policies were approved by MoeD3482 in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73) at `b54f722` on 26 November 2026 (Asia/Bangkok). Features remain unimplemented and tests unexecuted. Implementation ownership and implementation reviewers remain unassigned. F-07 input bounds and F-09/F-10 interfaces/performance are selected on 28 November 2026, subject to normal PR review; these are not historical PR #73 approvals.
+Status at contract approval: F-05–F-08 contract/STS baseline and selected Q-03/Q-04 policies were approved by MoeD3482 in [PR #73](https://github.com/thu734/Inventory-and-Borrowing-System/pull/73) at `b54f722` on 26 November 2026 (Asia/Bangkok). Features remain unimplemented and tests unexecuted. Implementation ownership and implementation reviewers remain unassigned. F-07 input bounds and F-09/F-10 interfaces/performance are selected on 28 November 2026, subject to normal PR review; these are not historical PR #73 approvals.
 
 | Feature | Scope | Dependencies | Readiness |
 |---|---|---|---|

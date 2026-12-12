@@ -1,12 +1,16 @@
 # BorrowBase
 
-Verification results and tested versions are recorded in [traceability](docs/traceability.md). Independent acceptance procedures and outstanding obligations are recorded in the [WP-08 handoff](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md).
-
 BorrowBase is a hypothetical KMUTT Computer Engineering equipment lending system built for CPE 334. It uses synthetic accounts and equipment data, not real university integrations.
+
+## Assessed release
+
+- [BorrowBase demo](https://borrowbase-fniy3qjctq-as.a.run.app)
+- Application commit `87e04e5272f2e7213c345b8663ab52d931c4eb72`, Cloud Run revision `borrowbase-00011-jnz`, deployed 12 December 2026 in [release run 48923199642](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642).
+- Use locally seeded accounts or request synthetic demo account access privately from Team MT. [Independent UAT](docs/sprints/sprint-3/evidence/independent-uat.md) · [Traceability](docs/traceability.md) · [Product DoD](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#product-definition-of-done).
 
 ## Features
 
-The integrated Sprint 3 candidate includes F-01–F-10 and the approved Lab 7 cancellation change.
+The Sprint 3 release includes F-01–F-10 and the approved Lab 7 cancellation change.
 
 ### Implemented in Sprint 1
 
@@ -34,8 +38,6 @@ The integrated Sprint 3 candidate includes F-01–F-10 and the approved Lab 7 ca
 - **F-07/F-08:** inventory administration, catalog search/filtering and refresh after confirmed changes.
 - **F-09/F-10:** completed borrowing history and Custodian inventory reporting.
 - Task-based role navigation and responsive pages.
-
-The system currently uses synthetic accounts and equipment data for local development and testing. It is not connected to real university services.
 
 ## Technology stack
 
@@ -138,26 +140,23 @@ npm run typecheck
 npm run build
 ```
 
-### Isolated PostgreSQL tests
+### PostgreSQL and browser verification
 
-WP-02 startup-only safety probe (not a browser test or full E2E runner): `node scripts/e2e/startup-probe.mjs --probe`. It creates a labeled disposable PostgreSQL container, starts the API with `NODE_ENV=test`, `BORROWBASE_E2E_LOOPBACK=true`, and `PORT=3000`, and starts Vite with `node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort` from `frontend/`. It verifies each loopback listener's PID before HTTP readiness and removes only its own children and container. `--fail-after-ready` exercises the failure path; `--hold` waits for Ctrl+C to exercise interruption. It uses an empty disposable database and does not run migrations, seed, fixtures, or browser tests. Run `node --test scripts/e2e/safety.test.mjs scripts/e2e/listeners.test.mjs` for refusal and listener checks. Unsupported OS ownership checks fail closed.
+Use the guarded PostgreSQL runner from the repository root with Docker available. Leave `DATABASE_URL`, `APP_ORIGIN`, PostgreSQL connection variables, Docker host/context overrides and test-container overrides unset. The runner provisions disposable databases, runs the integration, foundation, seed and rollout suites, and cleans up resources it owns.
 
-WP-02 Phase A.2 real-stack smoke: `npm run test:e2e:smoke`. Install the locked dependencies and Playwright Chromium first (`npm ci`, `npm run db:generate`, `npx --no-install playwright install chromium`). The smoke extends the startup probe: it compares database and PostgreSQL system identity over the owned connection before migrations or seed, creates isolated synthetic fixtures, and checks real browser authentication and the database-backed catalog through Vite. It does not implement B-01–B-11. `node scripts/e2e/startup-probe.mjs --fail-after-fixtures` checks cleanup on failure; `--hold-after-smoke` waits for Ctrl+C after the browser closes. These modes create and remove only newly owned resources. Raw browser artifacts, if added later, must remain private under `.playwright-private/`.
-
-The real-browser baseline command is `npm run test:e2e:baseline`. It runs B-01–B-12 sequentially against the same owned-stack lifecycle, with separate browser contexts and scenario-specific fixture data. It exits nonzero on an assertion failure. Traces and screenshots contain sensitive synthetic session material and stay under ignored `.playwright-private/`; do not upload raw traces. Review the [local baseline evidence](docs/sprints/sprint-3/evidence/wp02-browser-baseline.md) for results and limits before using it as release evidence.
-
-WP-01 full guarded reproduction (Node 24.14.x and Docker with the pinned PostgreSQL 16 image required):
-
-```sh
-npm ci
+```bash
 npm run db:generate
 npm run test:postgres
-node --test scripts/postgres-safety.test.mjs
 ```
 
-Run from the repository root without `DATABASE_URL`, `APP_ORIGIN`, PostgreSQL connection variables, Docker host/context overrides, or test-container overrides in the environment. The command refuses overrides, creates unique labelled Docker containers and separate databases, uses loopback-only dynamically allocated ports, runs all PostgreSQL integration, foundation, seed-preservation and F-06 migration/rollout suites, and removes only the exact container IDs whose ownership labels and names it verifies. F-04's existing test requires the fixed database name `borrowbase_sys01_f02_test`; it is created only inside the unique disposable container. The F-05 forwarder preserves the PostgreSQL server-side loopback check. The runner emits the container IDs and database names, never credentials. A failure or a refused cleanup is reported as failure. If interrupted forcibly or Docker becomes unavailable, inspect only the reported owned container IDs and their `org.borrowbase.wp01.owner` labels before any manual cleanup; never remove an unknown or historical container. Review the command output for each suite and cleanup results.
+For the guarded real-stack browser baseline, stop local listeners on ports 3000 and 5173 and install Chromium after `npm ci`. The baseline uses disposable PostgreSQL and synthetic data. Keep raw browser artifacts private.
 
-Use the guarded runner for full PostgreSQL verification: suites have different database safety requirements, so a single exported `DATABASE_URL` plus `npm test` is not a full-suite reproduction procedure. Keep test database settings out of the application shell.
+```bash
+npx --no-install playwright install chromium
+npm run test:e2e:baseline
+```
+
+See the [browser test plan](docs/sprints/sprint-3/browser-test-plan.md) for B-01–B-12 and the [WP-02 record](docs/sprints/sprint-3/evidence/wp02-browser-baseline.md) for the separate startup-only probe and historical runs.
 
 ## Project Structure
 
@@ -165,7 +164,7 @@ Use the guarded runner for full PostgreSQL verification: suites have different d
 .
 ├── backend/
 │   ├── src/                         Express API, authentication and configuration
-│   └── tests/                       Unit, API and PostgreSQL authentication tests
+│   └── tests/                       Unit, API and PostgreSQL integration tests
 ├── frontend/
 │   └── src/                         React UI, API client, styles and UI tests
 ├── prisma/
@@ -174,13 +173,11 @@ Use the guarded runner for full PostgreSQL verification: suites have different d
 │   ├── seed.ts                      Synthetic accounts and equipment fixtures
 │   └── tests/                       Database-foundation regression tests
 ├── docs/                            SRS, features, traceability and database guide
-│   └── sprints/sprint-1/contracts/   F-01 engineering contract and verification
+│   └── sprints/                     Feature contracts and verification evidence
 ├── artifacts/screenshots/sprint-1/f01/  Five browser QA screenshots
 ├── .env.example                     Local database and seed configuration template
 └── package.json                     Workspace configuration and shared commands
 ```
-
-This tree shows the current implementation only; planned architecture is not presented as existing code.
 
 ## Documentation
 
@@ -195,7 +192,6 @@ This tree shows the current implementation only; planned architecture is not pre
 
 ## Limitations
 
-- The repository-native Playwright baseline covers B-01–B-12; human acceptance is recorded separately in the handoff.
-- Local HTTP verification does not establish deployed HTTPS/Secure-cookie behavior or comprehensive production log secrecy. Production configuration requires an HTTPS origin.
+- [Deployed session checks](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#deployed-authentication-session-security-and-access-verification) cover HTTPS cookie attributes, authenticated access and logout within their recorded scope.
 - Login limiting is process-local, not distributed.
 - Recorded dependency exposure and owner dispositions are maintained in the [acceptance risk register](docs/sprints/sprint-3/evidence/wp08-acceptance-handoff.md#dependency-exposure).

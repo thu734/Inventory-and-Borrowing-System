@@ -1,5 +1,7 @@
 # Lab 7 — Release Safety and Recovery Plan
 
+Historical Lab 7 candidate and release decisions. For the assessed Sprint 3 release and current procedures, see the [deployment runbook](../lab-05/deployment.md).
+
 ## 1. Release Scope and Status
 
 - **Release:** [PR #79](https://github.com/thu734/Inventory-and-Borrowing-System/pull/79), `lab7-staging` → `main`.
@@ -68,7 +70,7 @@ A smoke-test failure can occur after traffic has switched. Historical Lab 5 roll
 
 Acceptance of the recovery risks does not make restoration or roll-forward recovery tested. Independent teammate approval remains separate; PR #80's approval does not approve PR #79.
 
-The [catalog freshness limitation](../../features.md#current-catalog-freshness-status) remains present in the assessed source: checkout refreshes only Custodian records, leaving the mounted catalog unchanged until Refresh Equipment or remount. Server/database eligibility remains authoritative; no automatic-refresh regression test or fix was found. This source assessment does not claim a new browser reproduction. The owner accepts its stale-display impact as a known release limitation, not a fix or permission to invalidate approved cancellation behavior. New cancellation or integrity failures remain release blockers; this document does not waive acceptance criteria or expand remediation scope.
+At the Lab 7 candidate, the catalog freshness limitation remained present: checkout refreshes only Custodian records, leaving the mounted catalog unchanged until Refresh Equipment or remount. Server/database eligibility remains authoritative; no automatic-refresh regression test or fix was found. This source assessment does not claim a new browser reproduction. The owner accepted the stale-display impact for that release. The [final application now refreshes affected reads after confirmed mutations](../../ui-spec.md#4-interaction-state-and-synchronization-contract). New cancellation or integrity failures remain release blockers; this document does not waive acceptance criteria or expand remediation scope.
 
 Integration and merge authorization remain pending. The teammate must independently approve PR #79 with all required checks passing on the updated candidate before the owner authorizes the release. Merging to main automatically triggers deployment.
 

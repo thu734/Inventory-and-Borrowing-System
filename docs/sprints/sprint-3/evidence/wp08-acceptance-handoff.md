@@ -5,7 +5,7 @@
 - **Tested commit:** `5d8e482662ed5945dd49fbcef9e277c53fad0e2f` (Merge PR #117 on `origin/sprint3-staging`)
 - **Environment:** Isolated local instance at `http://127.0.0.1:13086/` (`wp08mac-9d22c3d5ece76537`, PostgreSQL 16 `wp08_uat_owned`); macOS 15.7.4 ARM64, Docker Desktop 4.102.0 / Engine 29.10.1 / Compose 5.8.1; application image `linux/amd64`. This is synthetic loopback UAT, not production deployment.
 - **Test date:** 10 December 2026 (Asia/Bangkok)
-- **Tester attribution:** `Thu Thu Wai_3486` (confirmed all manual frontend checks for BB-UAT-01–12 passed and confirmed all performed backend verification checks passed). Supporting API/database checks and targeted read-only Playwright checks were executed by the AI assistant against the same isolated instance and reviewed/confirmed by the tester; Thu Thu Wai is a project author, so these results do not constitute independent acceptance; independent tester execution/retest records and release review remain open, as does deployed verification.
+- **Tester attribution:** `Thu Thu Wai_3486` (confirmed all manual frontend checks for BB-UAT-01–12 passed and confirmed all performed backend verification checks passed). Supporting API/database checks and targeted read-only Playwright checks were executed by the AI assistant against the same isolated instance and reviewed/confirmed by the tester; Thu Thu Wai is a project author, so these results are developer verification. See [final acceptance status](#final-acceptance-status) for subsequent release and independent evidence.
 - **CI baseline:** [CI #74](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/47622112461) passed all six jobs (`Typecheck and build`, `Unit, API and UI tests`, `PostgreSQL integration tests`, `Docker build`, `Playwright Chromium baseline` `B-01–B-12`, and `CI evidence summary`) on PR #117 final head `24e89b151b479b79126d203ec69d00fdbcccbdb0` (identical tree to `5d8e482`; last test-code edit in PR #117 was `b706f43`, CI run `47514346430`; historical PR #115 counts remain attributed to CI #70 `47502346158` on `95466cd` / `e0755ef`). Central matrix and Deliverable 2 D.4.5 reconciliation: [docs/traceability.md](../../../traceability.md#current-verification-baseline); per-AC inventory: [wp08-per-ac-inventory.md](wp08-per-ac-inventory.md).
 
 ---
@@ -55,12 +55,9 @@ Per Final Delivery sections 3.4 and 4.2, prior acceptance scenarios were re-exec
    - Zero horizontal overflow and `:focus-visible` across the recorded `21` sampled combinations of `360px`, `768px`, `1280px` on `#/equipment/<id>`, `#/my-requests/<id>`, `#/my-loans/<id>`, `#/inventory/assets/new`, `#/inventory/assets/<id>/edit`, and `#/inventory/models/<id>/edit`.
    - Checkout confirmation dialog (`#/requests/<id>`) at `360px`, `768px`, `1280px`: initial focus on `Cancel`, `Tab` → `Confirm checkout`, `Shift+Tab` → `Cancel`, zero overflow, `Escape` closes and returns focus to trigger.
 
-### Outstanding human verification
+### Completed human verification
 
-Headless Chromium checks cannot replace human visual/assistive-technology review or independent peer sign-off. Remaining genuinely necessary items:
-
-1. **Human NFR-06 review ([wp07-manual-checklist.md](wp07-manual-checklist.md)):** Human visual readability/contrast/spacing, keyboard-only traversal from browser chrome, and screen-reader form/error/dialog/table relationships across every applicable role/route at `360/768/1280px`. Record actual browser/assistive technology, expected/actual behavior and outcome; no human accessibility result has been confirmed yet. The noted dialog spacing is an unconfirmed observation, not an established blocking defect.
-2. **Independent acceptance (`WP08-UAT-01`):** Independent tester execution/retest evidence and reviewer sign-off remain required. Team-author UAT and assistant checks do not establish independent acceptance; reuse relevant Lab 6 cases on the final version.
+**WP08-A11Y-01 — PASS.** Thu Thu Wai (Team MT, member 3486) confirmed that the required human accessibility checks passed. The [manual checklist](wp07-manual-checklist.md) preserves the scope and records the limits of the confirmation. The earlier tight dialog spacing observation did not establish a product defect.
 
 ---
 
@@ -70,7 +67,7 @@ The UI refinement was developed on `fix/s3-dialog-inventory-usability`, based on
 
 Following the refresh-button styling adjustment, developer-led frontend regression on 11 December 2026 passed 256/256 tests in 28 files. [PR #119 CI](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48608663093) passed all six jobs, including PostgreSQL integration and the Chromium baseline, on `a393e30` (same tree as staging merge `f21c749`). Earlier [PR #118 CI](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48566162736) remains attributed to `3ca6de9` / `ad8cdfb`.
 
-The [Product DoD](../gate-2-contract.md#6-necessary-document-deltas) remains **INCOMPLETE** until the release and acceptance gates below are met.
+See the [Product DoD assessment](#product-definition-of-done).
 
 ### Read-only GCP release preflight
 
@@ -126,24 +123,69 @@ Initial manual navigation returned `INVALID_INPUT`. The cause was undetermined. 
 
 ## Final acceptance status
 
-Implementation, required CI checks, documentation reconciliation and local frontend UAT are complete within the recorded scopes. The original nine D.4.5 gaps are reconciled in traceability, with independent, human-accessibility and deployed obligations still open. These results are engineering evidence, not a final assessment grade or release approval.
+- **Team MT technical verification.** Final-main CI, rollout, public smoke, six-record persistence, image identity and runtime package exclusion, authentication, session security, RBAC and ownership passed within their recorded scopes on `87e04e5` / `borrowbase-00011-jnz`. [PR #121 documentation-only run](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48943785750) passed path classification and skipped release verification and deployment. The serving revision remained unchanged.
+- **Duo L independent acceptance.** The [executed UAT record](independent-uat.md) holds the reported decision, case results, fixture retest and confirmation gaps for the same release.
+- **Scope 4B documentation findings.** PR #121 updated the current traceability baseline and replaced the stale deployed fixture instructions. The current matrix now points to executed acceptance evidence. Historical WP-08 evidence retains its original version and attribution.
+- **PR #122 CI incident.** The first two attempts of browser baseline workflow [run #81](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48864641277) for PR #122 failed before browser execution during retrieval of the pinned PostgreSQL image (authentication token timeout, then manifest HTTP 500). Commit `8e609c9` added a bounded pull retry for the same digest. [Candidate CI run 48868062158](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48868062158) passed.
+
+### Final-main CI execution
+
+All six required CI jobs passed on `87e04e5` in [run 48923199642](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642). Passing counts below are per invocation. Repeated PostgreSQL suites are shown separately.
+
+| Check | Command or scope | Pass / fail / skip |
+|---|---|---|
+| Typecheck, build and offline deployment checks | `npm run typecheck`, backend/frontend build, deployment script syntax, PostgreSQL safety and deployment unit tests | Typecheck/build/syntax passed. Safety 2/0/0 and deployment unit tests 49/0/0. |
+| Backend unit and API | In `backend`, `npm test -- --exclude '**/*.postgres.test.ts'` | 107/0/0, 15 files |
+| Frontend | `npm run test:ui` | 256/0/0, 28 files |
+| PostgreSQL isolated runner | `npm run test:postgres` | Vitest 184/0/0 and migration/rollout Node tests 12/0/0 |
+| PostgreSQL dedicated CI runs | Feature suites, foundation, seed and F-06 migration/cutover | Feature 163/0/0, foundation 5/0/0, seed 12/0/0 and migration/cutover 11/0/0. Several suites also ran in the isolated runner. |
+| Browser and browser guards | `npm run test:e2e:baseline` plus safety/listener checks | B-01–B-12 12/0/0, guards 9/0/0 |
+| Docker and evidence summary | Image build and required-check aggregation | Both passed. Rollout and public smoke passed separately. |
+
+### Product Definition of Done
+
+**PENDING.** Evidence reviewed against the [Gate 2 Product DoD](../gate-2-contract.md#6-necessary-document-deltas).
+
+| Criterion | Status | Evidence or remaining requirement |
+|---|---|---|
+| Required behavior and AC implemented | PASS | F-01–F-10 and approved Lab 7 cancellation are integrated. See the [requirement matrix](../../../traceability.md#current-requirement-coverage) and [per-AC inventory](wp08-per-ac-inventory.md). |
+| Meaningful required tests enabled and executed | PASS | [Final-main CI](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642) passed all six jobs including B-01–B-12. Human verification is assessed separately below. |
+| NFR targets verified | PASS | NFR-05 passed the PostgreSQL performance workload on `87e04e5`. Final-main B-11 passed and Thu Thu Wai confirmed the [human NFR-06 checklist](wp07-manual-checklist.md) passed. |
+| Current API, data and UI contract conformance | PASS | Final automated and deployed technical results support the mapped contract assertions. The human NFR-06 checklist also passed. |
+| No unresolved critical accepted defect | PASS | Duo L reported no unresolved product defect. Case 7 fixture reconciliation is resolved. Accepted dependency and recovery risks remain recorded below. |
+| Substantive peer review and staging-to-main chain | PASS | MoeD3482 approved candidate `8e609c9` in [PR #122](https://github.com/thu734/Inventory-and-Borrowing-System/pull/122), which merged as `87e04e5` after candidate CI passed. Part B requires the supporting review excerpts from selected feature chains. |
+| Independent UAT and retests | PASS | Duo L reported 7/7 PASS and Accepted on 12 December. The [execution record](independent-uat.md) preserves the independent retest and per-step evidence limits. |
+| Reproducible clean setup, Docker, migration and seed | PASS | Thu Thu Wai confirmed the [clean-checkout reproduction](#reproducible-synthetic-setup). The recorded macOS setup passed after host recovery. Final-main CI separately verified clean build, database setup and regression. |
+| Durable deployed version corresponds to final SHA | PASS | WP08-DEPLOY-01 confirms deployed revision, image correspondence and public readiness. The six original persistence records match the baseline. |
+| Current and complete documents | PENDING | Final documentation is prepared locally. Teammate review and integration are pending. |
+| Final PDF and video accessible | PENDING | Assemble the PDF with evidence and release identity, verify the video and links are accessible to assessors, then submit. |
+| Limitations and failed/skipped checks disclosed | PASS | The UAT confirmation gaps, image retrieval failure, untested restore and accepted tooling/dependency risks are recorded. |
 
 ---
 
 ## Dependency exposure
 
-Dependency findings retain their 5 December audit and image-inspection attribution. The release owner approved the three dispositions below on 12 December 2026 (Bangkok time), with the recorded verification conditions still open.
+Dependency findings retain their 5 December audit and image-inspection attribution. The release owner approved the three dispositions below on 12 December 2026 (Bangkok time). The verification outcomes are recorded in the table.
 
 | Ref | Severity / Scope | Technical Finding & Impact | Owner disposition or remaining action | Gate |
 |---|---|---|---|---|
 | **WP08-DEP-01** | Critical/high advisories / `NFR-02`, `NFR-07` | `cross-spawn` `7.0.6` (`argon2` → `cross-env` → `cross-spawn`; `GHSA-ghv9-86vm-4v8m`, `GHSA-m6qr-m48x-3xhh`, `GHSA-w3gc-668g-rf8f`) is present in the Linux runtime image. The cited advisories concern Windows command or argument injection. Release CI and the Cloud Run runtime use Linux, and backend source has no direct child-process spawn. | The owner approved deferring the compatible dependency update on the documented Windows-specific applicability rationale. The affected dependency remains present. | **DEFERRAL APPROVED** |
 | **WP08-DEP-02** | High / `NFR-09` | `ws` `8.22.1` (`jsdom`, `GHSA-37g9-w4hg-h9qr`) and Prisma `6.19.3` `@prisma/config` (`deepmerge-ts` `7.1.5` `GHSA-ggr8-5vv4-36mx`, `effect` `3.21.0` `GHSA-7589-6fvf-x4pw`) appear in dev/build `npm audit` only and are excluded from the built runtime image. Recorded exposure concerns build/test/migration tooling; absence from the inspected runtime does not clear tooling exposure. | The owner accepted the bounded build, test and migration tooling risk. On 12 December 2026 (Bangkok time), Team MT used GCP Cloud Shell to pull the exact deployed `linux/amd64` image `sha256:ec5d8d3d37a6259767a9c210f4de0715e2d492f99a977d921f4c59476d96d390` for `87e04e5` / `borrowbase-00011-jnz`. In an isolated container with networking disabled, inspection of `/app/node_modules` returned `PASS: runtime packages absent`. Expected and actual: `ws`, `deepmerge-ts`, `effect` and `@prisma/config` were absent. | **PASS — RUNTIME EXCLUSION VERIFIED** |
 | **WP08-RECOVERY-01** | High / `NFR-03`, `NFR-08` | One historical Dec 5 readiness timeout after DB container recreation (`ab43222`) was not reproduced in two subsequent controlled trials (DB ready `1,382`/`1,389 ms`, API ready `1,912`/`1,914 ms`, all 14 rows & authenticated reads unchanged). No production defect or correction was established; the later app-restart PASS tests a different operation and does not explain the original DB-recreation timeout. | The owner accepted the non-reproduced observation. Deployed readiness and the [six-record persistence comparison](#post-deployment-persistence-verification) passed on `87e04e5` / `borrowbase-00011-jnz`. | **OBSERVATION ACCEPTED — CHECKS VERIFIED** |
-| **WP08-A11Y-01** | High / `NFR-06` | Automated `B-11` and targeted `13086` checks passed; human visual/keyboard/screen-reader checklist remains incomplete. An earlier automated-browser review noted tight checkout-dialog button spacing; the subsequent UI refinement addresses this spacing, pending final human verification. | Complete every applicable role/route/width check in [wp07-manual-checklist.md](wp07-manual-checklist.md). | **FINAL ACCEPTANCE GATE** |
-| **WP08-UAT-01** | High / Final DoD | `BB-UAT-01–12` confirmed by `Thu Thu Wai_3486`; independent external/peer sign-off not yet recorded. | Obtain genuinely independent tester/reviewer records, reusing relevant Lab 6 cases and retesting affected final-version journeys; identify version, expected/actual result and any defect retest. Team-author confirmation is not independent execution. | **FINAL ACCEPTANCE GATE** |
+| **WP08-A11Y-01** | High / `NFR-06` | Automated B-11 and the targeted Playwright samples passed. A historical dialog spacing observation prompted a UI refinement. | Thu Thu Wai confirmed the [human checklist](wp07-manual-checklist.md) passed. | **PASS — HUMAN VERIFICATION** |
+| **WP08-UAT-01** | High / Final DoD | Historical `BB-UAT-01–12` confirmed by `Thu Thu Wai_3486`. Duo L subsequently tested the deployed release independently. | See the [executed handoff and decision](independent-uat.md#independent-acceptance). | **ACCEPTED BY DUO L** |
 | **WP08-DEPLOY-01** | High / `NFR-07` | PR #122 merged and the release workflow passed rollout and public smoke. Team MT confirmed the serving revision, 100% traffic and the Artifact Registry index-to-runtime image match. | See the [deployment evidence](independent-uat.md#release-and-deployment-evidence-wp08-deploy-01). Runtime exclusion, record-level persistence and [Team MT’s deployed authentication, session security and access checks](#deployed-authentication-session-security-and-access-verification) passed within their recorded scopes. | **ROLLOUT AND TEAM MT CHECKS VERIFIED** |
 
 ---
+
+## Final defects and technical debt
+
+| Item | Disposition and evidence |
+|---|---|
+| Lab 6 #66, Minor | Closed after the [corrected staging retest](../../../labs/lab-06/defect-register.md#3-independent-retest-and-acceptance) at `4e42d1a`. Team MT reverified required-field behavior on `5d8e482`; [Duo L Case 1](independent-uat.md#1-authentication-role-access-and-ownership) shows the missing-Email validation on the released demo. |
+| Duo L Case 7 | Resolved fixture discrepancy. [The independent retest](independent-uat.md#findings-and-retest) passed on the same release after restoring the fixture. Duo L reported no open product defect. |
+| Process-local login limiter | The combined identifier/IP limit is local to one process and resets on restart. A shared limiter is a follow-up if distributed abuse protection becomes necessary. |
+| Dependency and recovery debt | Owner dispositions and runtime exclusions are recorded above. Backup restoration remains untested. A restore rehearsal would be required to demonstrate restoration capability. |
 
 ## Final release and UAT checklist
 
@@ -151,12 +193,12 @@ Scope 3 technical preparation is complete. On 12 December 2026 (Bangkok time), t
 
 1. **Release owner and teammate, before merge.** Review the staging-to-`main` PR and require the applicable CI checks. Confirm that the approved backup is still recent enough at rollout. Use the [captured persistence baseline](#pre-deployment-persistence-baseline) for the rollout comparison and share the confirmed synthetic account access privately.
 2. **Release owner, after the reviewed merge.** Use the existing [deployment pipeline](../../../labs/lab-05/deployment.md#7-cicd-release-procedure). Record the exact `main` SHA, CI/CD run, image digests, public URL, and Cloud Run revision serving 100% of traffic. Confirm the final app image excludes the packages in `WP08-DEP-02`. Verify HTTPS, Secure session cookies, backend access denials, domain smoke, readiness and retrieval of the same records before independent UAT writes. Reuse the pipeline’s passing public smoke result.
-3. **Independent tester, after rollout.** Use the [deployed UAT handoff](#deployed-uat-handoff-for-duo-l) and the [human NFR-06 checklist](wp07-manual-checklist.md). Resolve blocking defects and retest affected journeys on the resulting deployed version. Record failed, skipped or incomplete checks and their impact.
+3. **Independent tester, after rollout.** Use the [deployed UAT handoff](#deployed-uat-handoff-for-duo-l). Resolve blocking defects and retest affected journeys on the resulting deployed version. Record failed, skipped or incomplete checks and their impact.
 4. **Documentation owner and reviewer, after acceptance.** Commit the final matrix, sanitized UAT and retest evidence, defect/debt dispositions and Product DoD review in the documentation-only PR to `main`. Keep the PR within the runbook’s documentation allowlist. Verify after merge that deployment was skipped and the tested revision still serves. Close [Issue #110](https://github.com/thu734/Inventory-and-Borrowing-System/issues/110) once all gates are met.
 
 ### Deployed UAT handoff for Duo L
 
-Use the [approved independent UAT handoff](independent-uat.md) for the current fixtures, seven scenarios and execution order. The four setup Assets were already added and verified visible. Preserve historical records and existing Asset codes. Reserve `BB-OSC-001` for Duo L’s inventory creation and check the retirement restriction while `BB-ARD-001` is still on loan. The earlier local BB-UAT evidence above retains its original version and attribution.
+The [executed independent UAT handoff](independent-uat.md) records the deployed fixtures, scenario order and retest. The earlier local BB-UAT evidence above retains its original version and attribution.
 
 ### Assessed release identity
 
@@ -166,7 +208,7 @@ Use the [approved independent UAT handoff](independent-uat.md) for the current f
 
 ## Reproducible synthetic setup
 
-The actual macOS reproduction applied all five migrations, seed and guarded fixtures, built the image, and returned HTTP 200 for `/api/health`, `/api/ready` and `/`. The first attempt required correcting agent-created restrictive checkout permissions, then stopped on host storage exhaustion and a read-only Docker filesystem. After user-managed storage recovery and Docker restart, the retained database was verified and affected corrupted dependency/runtime cache stages rebuilt; no reseed or fixture reset was performed. The later case-11 app restart is separately evidenced above. This is a recovered local reproduction, not an uninterrupted first-attempt PASS or independent tester sign-off.
+Thu Thu Wai (Team MT, member 3486) confirmed successful clean-checkout reproduction. The existing macOS execution evidence shows that the recovered local run applied all five migrations, seed and guarded fixtures, built the image, and returned HTTP 200 for `/api/health`, `/api/ready` and `/`. The first attempt required correcting agent-created restrictive checkout permissions, then stopped on host storage exhaustion and a read-only Docker filesystem. After user-managed storage recovery and Docker restart, the retained database was verified and affected corrupted dependency/runtime cache stages rebuilt; no reseed or fixture reset was performed. The later case-11 app restart is separately evidenced above. This evidence is Team MT reproduction after host recovery. Duo L’s sign-off applies to deployed UAT.
 
 #### Member 2: prepare an isolated environment for independent testers
 

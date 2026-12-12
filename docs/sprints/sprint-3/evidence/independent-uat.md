@@ -11,7 +11,7 @@
 | Released application commit | `87e04e5272f2e7213c345b8663ab52d931c4eb72` (PR #122) |
 | Serving Cloud Run revision | `borrowbase-00011-jnz` |
 | Deployment | 12 December 2026, 10:12 ICT · [Deploy demo run 48923199642](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642) |
-| Tester names, browser/version, actual start | |
+| Actual execution | 12 December 2026 · Duo L members 3481 and 3484. Session start and browser version were not recorded in the available evidence. |
 
 Start after Team MT confirms the post-deployment persistence check and verifies that the recorded revision still serves the URL. Record the tested version with the results. The [WP-08 record](wp08-acceptance-handoff.md#consolidated-uat-results-bb-uat-0112) holds the mapped procedures and separately attributed engineering evidence.
 
@@ -21,7 +21,7 @@ Start after Team MT confirms the post-deployment persistence check and verifies 
 - Team MT independently verified Cloud Run service `borrowbase` in `cpe334-borrowbase` / `asia-southeast1`. The latest created and ready revision was `borrowbase-00011-jnz`, with 100% traffic. Service Ready, ConfigurationsReady and RoutesReady were True. Revision Ready, Active, ContainerHealthy, ContainerReady and ResourcesAvailable were True. The two-hour ERROR-or-higher log query returned no entries.
 - The [release build and push](https://github.com/thu734/Inventory-and-Borrowing-System/actions/runs/48923199642/job/150468006133) recorded app image index `sha256:fb6f4396c6414528668b904ecf2d6d365892614649bbeda7d42d80ff39552207` and maintenance image index `sha256:feb5c8d276e75f76ef6defc8f90b8ee00bb60f085edca4db45c6b4e8a4fe0161`. Team MT independently observed Cloud Run runtime image digest `sha256:ec5d8d3d37a6259767a9c210f4de0715e2d492f99a977d921f4c59476d96d390`. Team MT’s authenticated, read-only `docker buildx imagetools inspect` lookup confirmed that the app index lists this exact digest as its `linux/amd64` manifest. The index-to-runtime match is verified.
 
-WP08-DEPLOY-01 rollout, public smoke and [six-record persistence](wp08-acceptance-handoff.md#post-deployment-persistence-verification) are verified. [WP08-DEP-02 runtime exclusion](wp08-acceptance-handoff.md#dependency-exposure) passed on the exact deployed image. [Team MT’s deployed authentication, session security, RBAC and ownership checks](wp08-acceptance-handoff.md#deployed-authentication-session-security-and-access-verification) passed. Duo L execution and sign-off, human accessibility and Product DoD review remain pending.
+WP08-DEPLOY-01 rollout, public smoke and [six-record persistence](wp08-acceptance-handoff.md#post-deployment-persistence-verification) are verified. [WP08-DEP-02 runtime exclusion](wp08-acceptance-handoff.md#dependency-exposure) passed on the exact deployed image. [Team MT’s deployed authentication, session security, RBAC and ownership checks](wp08-acceptance-handoff.md#deployed-authentication-session-security-and-access-verification) passed. Duo L reported independent acceptance below. Thu Thu Wai separately confirmed the [human accessibility checklist](wp07-manual-checklist.md) passed. The [Product DoD assessment](wp08-acceptance-handoff.md#product-definition-of-done) records the remaining documentation and submission gates.
 
 ## Accounts and starting conditions
 
@@ -48,6 +48,8 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 ## Scenarios
 
+All cases were executed on 12 December 2026. PASS is the verdict reported by Duo L. Screenshot links support only the observations identified next to them. Screenshot links preserve the source names from Duo L’s `UAT screenshot from duo l.zip`, with JPEGs converted to allowlisted PNGs. Filename times are not used as execution times.
+
 **Run order:** 1 → 2 → 3 → 4 → **6 → 5** → 7. Complete the active-Loan retirement check in case 6 **before returning `BB-ARD-001`** in case 5. If checkout is blocked, mark the dependent retirement and return checks blocked and retain any independent observations.
 
 ### 1. Authentication, role access and ownership
@@ -61,7 +63,7 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3481 | Screenshots show [required Email validation](independent-uat-screenshots/photo_2026-12-12%2019.02.03.png), [incorrect-password rejection](independent-uat-screenshots/photo_2026-12-12%2019.02.06.png), the [signed-in Equipment page](independent-uat-screenshots/photo_2026-12-12%2019.02.07.png), B receiving [request not found](independent-uat-screenshots/photo_2026-12-12%2019.02.07%20%281%29.png) and [Forbidden for a restricted task](independent-uat-screenshots/photo_2026-12-12%2019.02.08.png), and a [sign-in screen](independent-uat-screenshots/photo_2026-12-12%2019.02.09.png). The stills do not independently show the refresh or the sign-out and private-link sequence. Case 3 separately shows A opening their own request. | PASS (reported) |
 
 ### 2. Equipment search, availability and filtering
 
@@ -74,7 +76,7 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3481 | Screenshots show [code search returning BB-RPI-002](independent-uat-screenshots/photo_2026-12-12%2019.02.56.png), [model search returning two Raspberry Pi Kits](independent-uat-screenshots/photo_2026-12-12%2019.02.58.png), and [Embedded + Available only returning BB-RPI-002](independent-uat-screenshots/photo_2026-12-12%2019.02.58%20%281%29.png). A [no-match search](independent-uat-screenshots/photo_2026-12-12%2019.02.59.png) returned zero. The [loaned Asset](independent-uat-screenshots/photo_2026-12-12%2019.03.01.png) and [Maintenance Asset](independent-uat-screenshots/photo_2026-12-12%2019.03.02.png) were unavailable, with no request action. Duo L reported the catalog case passed. | PASS (reported) |
 
 ### 3. Request creation, duplicate rejection and cancellation
 
@@ -87,7 +89,7 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3481 | `BB-LAP-002` stayed available after the UI showed [request saved as Pending](independent-uat-screenshots/photo_2026-12-12%2019.03.14.png). The [owned request detail](independent-uat-screenshots/photo_2026-12-12%2019.03.15.png) shows creation at 17:00 ICT. The [duplicate attempt](independent-uat-screenshots/photo_2026-12-12%2019.03.16.png) displayed an existing-Pending warning. Later [My Requests](independent-uat-screenshots/photo_2026-12-12%2019.03.32.png) still lists the original as Cancelled. The available evidence does not explicitly confirm that no new active Loan was created. | PASS (reported) |
 
 ### 4. Competing requests, checkout and due dates
 
@@ -100,7 +102,7 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3484 | The [Custodian Requests list](independent-uat-screenshots/photo_2026-12-12%2019.03.34%20%281%29.png) shows both requests Pending. [After checkout](independent-uat-screenshots/photo_2026-12-12%2019.03.36.png), A’s request was Fulfilled, B’s was still Pending and B’s checkout was disabled. [A’s My Loans](independent-uat-screenshots/photo_2026-12-12%2019.03.38.png) shows one active Loan for `BB-ARD-001`, checked out 12 December at 17:13 and due 19 December at 17:13 ICT, seven days later. | PASS (reported) |
 
 ### 5. Overdue Loans, return and completed history
 
@@ -113,7 +115,7 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3484 | The [Custodian Active Loans view](independent-uat-screenshots/photo_2026-12-12%2019.03.41.png) shows the existing `BB-LAP-UAT6-D-001` Overdue and no active `BB-ARD-001` Loan. [Custodian History](independent-uat-screenshots/photo_2026-12-12%2019.03.40.png) shows the existing `BB-LAP-001` late return and the `BB-ARD-001` on-time return at 17:49 ICT, with Demo Custodian attribution. [Equipment](independent-uat-screenshots/photo_2026-12-12%2019.03.43.png) shows `BB-ARD-001` Serviceable and available. The evidence does not explicitly confirm A’s own History retrieval or B’s competing request status after return. No B History screenshot was located. | PASS (reported) |
 
 ### 6. Inventory administration and serviceability restrictions
 
@@ -126,7 +128,7 @@ Team MT already added four synthetic Assets through an authorized SQL operation 
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3484 | Duo L reported the inventory and restriction case passed. The [Inventory view](independent-uat-screenshots/photo_2026-12-12%2019.03.59.png) supports the final presence of `BB-OSC-001` as a Digital Oscilloscope in Lab Equipment, set to Maintenance and unavailable. The available screenshot shows the saved state. Direct captures of the active-Loan retirement restriction, rejected duplicate and creation action are not included. The extra change to `BB-RPI-002` was reconciled in case 7. | PASS (reported) |
 
 ### 7. Inventory reporting and reconciliation
 
@@ -151,20 +153,20 @@ Expected final categories are Computers 5, Embedded 3 and Lab Equipment 2. Expla
 
 | Tester | Actual result and evidence | PASS / FAIL / BLOCKED |
 |---|---|---|
-| | | |
+| Member 3481 | The [opening report](independent-uat-screenshots/photo_2026-12-12%2019.03.08.png) shows 9 total, 6 available, 2 active Loans, 2 overdue Loans, 8 Serviceable, 1 Maintenance and 0 Retired. Duo L reported 5 available and 3 Maintenance on the initial closing report. The [Inventory view](independent-uat-screenshots/photo_2026-12-12%2019.03.59.png) shows `BB-RPI-002` restored to Serviceable. The [final report](independent-uat-screenshots/photo_2026-12-12%2019.03.57.png) shows 10 total, 6 available, 2 active Loans, 2 overdue Loans, 8 Serviceable, 2 Maintenance and 0 Retired. Category counts are Computers 5, Embedded 3 and Lab Equipment 2. The [available-only catalog](independent-uat-screenshots/photo_2026-12-12%2019.04.00.png) and [Loans totals](independent-uat-screenshots/photo_2026-12-12%2019.04.01.png) support the reconciliation. The [Borrower Forbidden screen](independent-uat-screenshots/photo_2026-12-12%2019.04.02.png) supports the reported Reports denial at UI level. | PASS (reported) |
 
 ## Findings and retest
 
 | Finding ID / case | Severity | Steps and observed impact | Evidence | Disposition | Fix commit / revision | Retest date, tester and result |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| Case 7 fixture discrepancy | No product-defect severity assigned | First report showed 5 available and 3 Maintenance Assets. Case 6 had also moved `BB-RPI-002` to Maintenance. | Initial counts are tester-reported. The final report screenshot supports the retest counts. | Resolved by restoring `BB-RPI-002` to Serviceable. | No application correction or redeployment. | 12 December 2026, approximately 18:26–18:28 ICT · Member 3481 · PASS. |
 
 ## Independent acceptance
 
 | Item | Duo L record |
 |---|---|
-| Tested SHA/tag and serving revision | |
-| Cases passed / failed / blocked | |
-| Unresolved findings or blockers | |
-| Decision — Accepted / Accepted with minor limitations / Not accepted / Pending | |
-| Tester name(s) and sign-off date/time (ICT) | |
+| Tested SHA/tag and serving revision | `87e04e5272f2e7213c345b8663ab52d931c4eb72` / `borrowbase-00011-jnz` |
+| Cases passed / failed / blocked | 7 / 0 / 0, as reported by Duo L. |
+| Unresolved findings or blockers | Duo L reported no unresolved product defects. Evidence gaps for individual steps are recorded above. |
+| Decision — Accepted / Accepted with minor limitations / Not accepted / Pending | **Accepted**, as reported by Duo L. |
+| Tester name(s) and sign-off date/time (ICT) | Duo L members 3481 and 3484, 12 December 2026. Exact sign-off time unavailable. |

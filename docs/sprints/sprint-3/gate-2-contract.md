@@ -6,6 +6,8 @@ Version 0.2 · Approved direction; foundation corrections for teammate review ·
 
 Package entry point: this file. Supporting contracts: [production UI specification](../../ui-spec.md) and [Playwright/browser test plan](browser-test-plan.md). Existing domain authority remains [SRS](../../srs.md), [System SDS](../../system-sds.md), and F-01–F-10 contracts under their sprint directories. The Gate 1 audit is retained in the conversation; this package uses its findings rather than repeating the audit.
 
+The planning baseline below is historical. See the [recorded releases](../plan.md#recorded-releases-and-completion) and [WP-08 closeout](evidence/wp08-acceptance-handoff.md#final-acceptance-status) for executed completion and final evidence.
+
 ## 1. Verified baseline and environment
 
 Observed on 2 December 2026, approximately 19:18 ICT. Classification: **CONFIRMED** means inspected/query result; **HISTORICAL** means retained earlier execution; **APPROVED** means the user's current design instruction; **PROPOSED** means this draft's decision; **UNVERIFIED** means no current observation establishes it.
